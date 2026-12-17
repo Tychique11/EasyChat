@@ -1,0 +1,122 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../core/enums/app_enums.dart';
+import 'model_helpers.dart';
+
+enum MessageType { text, voice }
+
+extension MessageTypeX on MessageType {
+  String get code => switch (this) {
+    MessageType.text => 'text',
+    MessageType.voice => 'voice',
+  };
+
+  static MessageType fromCode(String? code) => switch (code?.toLowerCase()) {
+    'voice' || 'audio' => MessageType.voice,
+    _ => MessageType.text,
+  };
+}
+
+/// Message d'une conversation traduite (contrat du Membre 1).
+///
+/// Collection Firestore : `messages/{id}`, avec un champ `conversationId`.
+class ChatMessage {
+  static const collectionName = 'messages';
+
+  final String id;
+  final String conversationId;
+  final String senderId;
+  final String senderName;
+  final String originalText;
+  final String? translatedText;
+  final AppLanguage originalLang;
+  final AppLanguage targetLang;
+  final MessageType type;
+  final String? audioUrl;
+  final DateTime? createdAt;
+
+  const ChatMessage({
+    required this.id,
+    required this.conversationId,
+    required this.senderId,
+    required this.senderName,
+    required this.originalText,
+    this.translatedText,
+    this.originalLang = AppLanguage.fr,
+    this.targetLang = AppLanguage.en,
+    this.type = MessageType.text,
+    this.audioUrl,
+    this.createdAt,
+  });
+
+  bool get isVoice => type == MessageType.voice || audioUrl != null;
+
+  /// Texte à afficher selon la langue de l'utilisateur courant.
+  String textFor(AppLanguage viewerLang) => viewerLang == originalLang
+      ? originalText
+      : (translatedText ?? originalText);
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'conversationId': conversationId,
+    'senderId': senderId,
+    'senderName': senderName,
+    'originalText': originalText,
+    'translatedText': translatedText,
+    'originalLang': originalLang.code,
+    'targetLang': targetLang.code,
+    'type': type.code,
+    'audioUrl': audioUrl,
+    'createdAt': createdAt == null ? null : Timestamp.fromDate(createdAt!),
+  };
+
+  factory ChatMessage.fromMap(Map<String, dynamic> map, {required String id}) {
+    return ChatMessage(
+      id: readString(map['id']) ?? id,
+      conversationId: readString(map['conversationId']) ?? '',
+      senderId: readString(map['senderId']) ?? '',
+      senderName: readString(map['senderName']) ?? '',
+      originalText: readString(map['originalText']) ?? '',
+      translatedText: readString(map['translatedText']),
+      originalLang: AppLanguage.fromCode(readString(map['originalLang'])),
+      targetLang: AppLanguage.fromCode(readString(map['targetLang'])),
+      type: MessageTypeX.fromCode(readString(map['type'])),
+      audioUrl: readString(map['audioUrl']),
+      createdAt: readDate(map['createdAt']),
+    );
+  }
+
+  factory ChatMessage.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    return ChatMessage.fromMap(doc.data() ?? <String, dynamic>{}, id: doc.id);
+  }
+
+  ChatMessage copyWith({
+    String? id,
+    String? conversationId,
+    String? senderId,
+    String? senderName,
+    String? originalText,
+    String? translatedText,
+    AppLanguage? originalLang,
+    AppLanguage? targetLang,
+    MessageType? type,
+    String? audioUrl,
+    DateTime? createdAt,
+  }) {
+    return ChatMessage(
+      id: id ?? this.id,
+      conversationId: conversationId ?? this.conversationId,
+      senderId: senderId ?? this.senderId,
+      senderName: senderName ?? this.senderName,
+      originalText: originalText ?? this.originalText,
+      translatedText: translatedText ?? this.translatedText,
+      originalLang: originalLang ?? this.originalLang,
+      targetLang: targetLang ?? this.targetLang,
+      type: type ?? this.type,
+      audioUrl: audioUrl ?? this.audioUrl,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+}

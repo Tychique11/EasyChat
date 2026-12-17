@@ -1,0 +1,58 @@
+# EasyChat
+
+Application de messagerie et de réseau social **FR ↔ EN**, en texte et en vocal.
+Cible : Android et iOS (Flutter 3.44 / Dart 3.12).
+
+## Démarrage
+
+```bash
+cd D:\EasyChat
+flutter pub get
+flutter analyze
+flutter test
+flutter run        # sur un appareil ou émulateur
+```
+
+> Les builds APK / IPA ne sont pas encore générés : on reste en développement.
+
+## Architecture
+
+```
+lib/
+  app.dart                 Racine MaterialApp (thème clair/sombre, routes)
+  main.dart                Point d'entrée + initialisation Firebase
+  core/
+    bootstrap.dart         Init Firebase tolérante si config absente
+    enums/app_enums.dart   AppLanguage, InteractionMode (contrat commun)
+    routes.dart            Noms de routes partagés
+  models/                  AppUser, ChatMessage, SocialPost
+  theme/app_theme.dart     Thème visuel unique (clair + sombre)
+  features/
+    shell/dev_home.dart    Accueil temporaire pendant l'intégration
+    auth|profile|settings/ Membre 2
+    feed/                  Membre 3
+    chat/                  Membre 4
+    call/                  Membres 4 (UI) et 6 (logique)
+  services/
+    voice/                 Membre 5 (STT / TTS / permissions)
+    translation/           Membre 6 (traduction gratuite)
+```
+
+## Documentation
+
+- [Contrats techniques et signatures](docs/CONTRATS.md)
+- [Règles Git, branches et PR](CONTRIBUTING.md)
+- [Installation Firebase](docs/FIREBASE.md) *(à compléter à l'étape Firebase)*
+
+## État
+
+- [x] Projet Flutter Android + iOS
+- [x] Thème clair / sombre et modèles Dart
+- [x] Dépendances Firebase, vocal et traduction
+- [ ] Dépôt GitHub + protections de branches
+- [ ] Firebase (Auth / Firestore / Storage)
+- [ ] Modules des membres 2 à 6
+
+---
+
+Membre 1 : Git, Firebase, thème global et intégration finale.
