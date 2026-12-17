@@ -4,13 +4,14 @@
 
 - `main` : version stable, **jamais** de commit direct.
 - `dev` : branche d'intégration, **jamais** de commit direct.
-- Chaque membre travaille sur **sa** branche, créée depuis `dev` :
+- Chaque membre travaille sur **sa** branche. **Toutes les branches sont déjà
+  créées sur GitHub** (depuis `dev`, sur la base commune `51fabb5`) : il suffit
+  de la récupérer, pas de la créer.
 
 ```bash
-git checkout dev
-git pull origin dev
-git checkout -b feature/membre-1-base
-git push -u origin feature/membre-1-base
+git fetch origin
+git checkout feature/membre-1-base   # exemple pour le Membre 1
+git pull origin feature/membre-1-base
 ```
 
 Noms réservés :

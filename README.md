@@ -38,6 +38,19 @@ lib/
     translation/           Membre 6 (traduction gratuite)
 ```
 
+## Équipe
+
+Clone le dépôt, puis **un seul membre par branche** (déjà créées sur GitHub) :
+
+```bash
+git clone https://github.com/Tychique11/EasyChat.git
+cd EasyChat
+flutter pub get
+git checkout feature/membre-2-auth-profil   # ou 3-feed, 4-chat, 5-voice, 6-translation-call
+```
+
+Ne jamais committer directement sur `main` ou `dev` : PR vers `dev` + 1 review.
+
 ## Documentation
 
 - [Contrats techniques et signatures](docs/CONTRATS.md)
