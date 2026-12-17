@@ -56,7 +56,8 @@ Ne jamais committer directement sur `main` ou `dev` : PR vers `dev` + 1 review.
 - [Contrats techniques et signatures](docs/CONTRATS.md)
 - [Règles Git, branches et PR](CONTRIBUTING.md)
 - [Commandes de création des branches](docs/BRANCHES.md)
-- [Installation Firebase](docs/FIREBASE.md)
+- [Fiche de mission à envoyer aux membres (+ prompts IA)](INSTRUCTIONS_EQUIPE.md)
+- [Configuration Firebase](docs/FIREBASE.md)
 
 ## État
 
