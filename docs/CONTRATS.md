@@ -100,3 +100,16 @@ Les Membres 3 et 4 utilisent des listes `mock` locales jusqu'à ce que les
 services réels soient branchés. Ils ne modifient **ni** `models/`, **ni** `theme/`,
 **ni** `app.dart` : ils créent leurs fichiers uniquement dans leur dossier
 `lib/features/<module>/`.
+
+## 6. Mode vocal sans Firebase Storage (choix gratuit)
+
+Firebase Storage exige désormais le forfait Blaze (carte bancaire). On reste sur
+**Spark** : les champs `audioUrl` restent `null` et le contenu vocal est transmis
+comme **texte transcrit + traduit**, lu à voix haute via `flutter_tts`.
+
+- Enregistrement local (Membres 5/4) : fichier temporaire via `path_provider`,
+  jamais uploadé.
+- `ChatMessage.originalText` / `translatedText` portent la transcription.
+- `SocialPost.type = voice` déclenche le bouton ▶ TTS au lieu d'un lecteur audio.
+- `photoUrl` / `authorPhotoUrl` restent `null` : avatars à initiales.
+- Les règles `storage.rules` sont conservées comme référence mais non déployées.

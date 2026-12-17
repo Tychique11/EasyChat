@@ -13,10 +13,16 @@ font dans les règles de sécurité et dans la console Firebase.
 - **Android** : `com.easychat.easy_chat` → `android/app/google-services.json`
 - **iOS** : `com.easychat.easyChat` → `ios/Runner/GoogleService-Info.plist`
 - **Firestore** : base `(default)`, région `eur3` (Europe)
-- **Storage** : bucket `easychat-tychique-2026.firebasestorage.app`
+- **Storage** : **non utilisé** (voir ci-dessous)
 
-Reste à faire manuellement dans la console (1 minute) : activer le fournisseur
-**Authentication → Adresse e-mail/mot de passe**.
+Fournisseur activé : **Authentication → Adresse e-mail/mot de passe** ✅.
+
+> Pourquoi pas Storage ? Depuis le 3 février 2026, Cloud Storage for Firebase
+> exige le forfait Blaze avec compte de facturation. On reste donc sur **Spark**
+> (100 % gratuit) : la voix est transmise sous forme de texte transcrit et
+> traduit, puis lue avec `flutter_tts`. Le paquet `firebase_storage` a été retiré
+> de `pubspec.yaml`. Les fichiers `storage.rules` / `firebase.json` ne sont pas
+> déployés.
 
 ## 1. Créer le projet
 

@@ -51,7 +51,7 @@ lib/
 - [x] Thème clair / sombre et modèles Dart
 - [x] Dépendances Firebase, vocal et traduction
 - [x] Dépôt GitHub public + protections de branches (PR + 1 review)
-- [ ] Firebase (Auth / Firestore / Storage) — en cours
+- [x] Firebase Auth + Firestore (plan Spark gratuit, Storage non utilisé)
 - [ ] Modules des membres 2 à 6
 
 ---

@@ -1,11 +1,13 @@
+import 'package:easy_chat/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
 
-/// Initialisation commune : Firebase + bindings Flutter.
+/// Initialisation commune : bindings Flutter puis Firebase.
 ///
-/// Tant que les fichiers de configuration Firebase ne sont pas déposés,
+/// Firebase est configuré pour Android et iOS via [DefaultFirebaseOptions].
+/// Si l'initialisation échoue (plateforme non supportée, plugin absent),
 /// l'application démarre quand même : les écrans mock des Membres 3 et 4
-/// restent testables. Un message clair est affiché dans la console.
+/// restent testables et un message clair est affiché dans la console.
 abstract final class AppBootstrap {
   static bool firebaseReady = false;
 
@@ -13,14 +15,12 @@ abstract final class AppBootstrap {
     WidgetsFlutterBinding.ensureInitialized();
 
     try {
-      await Firebase.initializeApp();
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
       firebaseReady = true;
     } catch (error) {
       debugPrint('[EasyChat] Firebase non initialisé : $error');
-      debugPrint(
-        '[EasyChat] Dépose android/app/google-services.json et '
-        'ios/Runner/GoogleService-Info.plist, puis relance.',
-      );
     }
   }
 }
