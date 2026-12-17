@@ -38,7 +38,7 @@ class EasyChatApp extends StatelessWidget {
         ...routes,
       },
       onUnknownRoute: (_) =>
-          MaterialPageRoute<void>(builder: (_) => const DevHome()),
+          MaterialPageRoute<dynamic>(builder: (_) => const DevHome()),
     );
   }
 }

@@ -12,7 +12,7 @@
 | `InteractionMode` | `text`, `voice` | `'text'`, `'voice'` |
 
 Extensions utiles : `lang.code`, `lang.localeCode` (`fr_FR` / `en_US`),
-`lang.displayName`, `lang.other`, `AppLanguage.fromCode(...)`.
+`lang.displayName`, `lang.other`, `AppLanguageX.fromCode(...)`.
 
 ## 2. Modèles (`lib/models/`)
 

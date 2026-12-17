@@ -42,8 +42,10 @@ class AppUser {
       id: readString(map['id']) ?? id,
       name: readString(map['name']) ?? '',
       email: readString(map['email']) ?? '',
-      preferredLang: AppLanguage.fromCode(readString(map['preferredLang'])),
-      preferredMode: InteractionMode.fromCode(readString(map['preferredMode'])),
+      preferredLang: AppLanguageX.fromCode(readString(map['preferredLang'])),
+      preferredMode: InteractionModeX.fromCode(
+        readString(map['preferredMode']),
+      ),
       photoUrl: readString(map['photoUrl']),
       createdAt: readDate(map['createdAt']),
     );

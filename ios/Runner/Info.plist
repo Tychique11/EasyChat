@@ -4,6 +4,10 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>EasyChat a besoin du micro pour envoyer des messages vocaux et traduire votre voix.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>EasyChat transforme votre parole en texte pour la traduire et la lire à voix haute.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

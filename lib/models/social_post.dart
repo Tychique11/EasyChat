@@ -81,8 +81,8 @@ class SocialPost {
       authorPhotoUrl: readString(map['authorPhotoUrl']),
       originalText: readString(map['originalText']) ?? '',
       translatedText: readString(map['translatedText']),
-      originalLang: AppLanguage.fromCode(readString(map['originalLang'])),
-      targetLang: AppLanguage.fromCode(readString(map['targetLang'])),
+      originalLang: AppLanguageX.fromCode(readString(map['originalLang'])),
+      targetLang: AppLanguageX.fromCode(readString(map['targetLang'])),
       type: PostTypeX.fromCode(readString(map['type'])),
       audioUrl: readString(map['audioUrl']),
       likedBy: rawLikes is List

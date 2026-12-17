@@ -6,6 +6,18 @@ Les fichiers de configuration sont des identifiants **publics** côté client :
 ils peuvent être commités et partagés avec l'équipe. Les vraies protections se
 font dans les règles de sécurité et dans la console Firebase.
 
+## Projet déjà créé (Membre 1)
+
+- **Projet** : `easychat-tychique-2026`
+- **Console** : https://console.firebase.google.com/project/easychat-tychique-2026/overview
+- **Android** : `com.easychat.easy_chat` → `android/app/google-services.json`
+- **iOS** : `com.easychat.easyChat` → `ios/Runner/GoogleService-Info.plist`
+- **Firestore** : base `(default)`, région `eur3` (Europe)
+- **Storage** : bucket `easychat-tychique-2026.firebasestorage.app`
+
+Reste à faire manuellement dans la console (1 minute) : activer le fournisseur
+**Authentication → Adresse e-mail/mot de passe**.
+
 ## 1. Créer le projet
 
 1. Va sur https://console.firebase.google.com/ avec ton compte Google.
@@ -25,7 +37,7 @@ font dans les règles de sécurité et dans la console Firebase.
 
 ### iOS
 1. Clique sur **Ajouter une application** → iOS.
-2. Bundle ID : `com.easychat.easy_chat`
+2. Bundle ID : `com.easychat.easyChat`
    (déjà défini dans `ios/Runner.xcodeproj/project.pbxproj`).
 3. Télécharge `GoogleService-Info.plist` et dépose-le dans **`ios/Runner/`**
    (et coche « Add to target Runner » si Xcode s'ouvre).
@@ -38,7 +50,7 @@ Dans **Construire** (ou *Build*) :
 
 - **Authentication** → activer → onglet *Méthodes de connexion* → **Adresse e-mail/mot de passe**.
   (Google en option plus tard, Membre 2.)
-- **Firestore Database** → créer la base → mode **Production** → région `europe-west` (ou `europe-west1`).
+- **Firestore Database** → base déjà créée en région `eur3`. Vérifie les règles (`firestore.rules`).
 - **Storage** → activer → mêmes règles de région que Firestore.
 
 Collections prévues (contrats dans `docs/CONTRATS.md`) :
@@ -49,7 +61,7 @@ Collections prévues (contrats dans `docs/CONTRATS.md`) :
 ```bash
 dart pub global activate flutterfire_cli
 $env:Path += ";$env:LOCALAPPDATA\Pub\Cache\bin"
-flutterfire configure --project=<ID_DU_PROJET_FIREBASE> --platforms=android,ios
+flutterfire configure --project=easychat-tychique-2026 --platforms=android,ios
 ```
 
 Cela crée `lib/firebase_options.dart` avec `DefaultFirebaseOptions.currentPlatform`.

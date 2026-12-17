@@ -42,15 +42,16 @@ lib/
 
 - [Contrats techniques et signatures](docs/CONTRATS.md)
 - [Règles Git, branches et PR](CONTRIBUTING.md)
-- [Installation Firebase](docs/FIREBASE.md) *(à compléter à l'étape Firebase)*
+- [Commandes de création des branches](docs/BRANCHES.md)
+- [Installation Firebase](docs/FIREBASE.md)
 
 ## État
 
 - [x] Projet Flutter Android + iOS
 - [x] Thème clair / sombre et modèles Dart
 - [x] Dépendances Firebase, vocal et traduction
-- [ ] Dépôt GitHub + protections de branches
-- [ ] Firebase (Auth / Firestore / Storage)
+- [x] Dépôt GitHub public + protections de branches (PR + 1 review)
+- [ ] Firebase (Auth / Firestore / Storage) — en cours
 - [ ] Modules des membres 2 à 6
 
 ---

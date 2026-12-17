@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 /// Palette de référence d'EasyChat.
@@ -65,9 +66,9 @@ class AppTheme {
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
-        titleMedium: const TextStyle(fontSize: 16, fontWeight: FontWeight.w650),
+        titleMedium: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         bodyMedium: const TextStyle(fontSize: 14, height: 1.4),
-        labelLarge: const TextStyle(fontSize: 14, fontWeight: FontWeight.w650),
+        labelLarge: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
       appBarTheme: AppBarTheme(
         centerTitle: false,
@@ -154,12 +155,15 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.secondaryContainer,
-        foregroundColor: scheme.onSecondaryContainer,
         side: BorderSide.none,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(10)),
         ),
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        labelStyle: TextStyle(
+          color: scheme.onSecondaryContainer,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
