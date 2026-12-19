@@ -186,7 +186,8 @@ class _SettingsBodyState extends State<_SettingsBody> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Langue de traduction et d’affichage',
+                            'Ta langue native, utilisée pour la traduction et '
+                            'les appels.',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),

@@ -305,6 +305,7 @@ void main() {
       expect(find.text('moi@easychat.test'), findsOneWidget);
       expect(find.text('Français'), findsOneWidget);
       expect(find.text('English'), findsOneWidget);
+      expect(find.text('Langue native'), findsOneWidget);
       expect(controller.language, AppLanguage.fr);
 
       await tester.ensureVisible(find.text('English'));
@@ -351,6 +352,7 @@ void main() {
 
       expect(find.text('Paramètres'), findsOneWidget);
       expect(find.text('Apparence'), findsOneWidget);
+      expect(find.textContaining('Ta langue native'), findsOneWidget);
       expect(theme.mode, ThemeMode.system);
 
       await tester.tap(find.text('Sombre'));

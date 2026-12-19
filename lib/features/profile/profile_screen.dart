@@ -167,7 +167,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Choisis ta langue et ton mode de discussion.',
+                              'Choisis ta langue native et ton mode de '
+                              'discussion.',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                                 fontSize: 15,
@@ -192,7 +193,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const SizedBox(height: 24),
                             Text(
-                              'Langue de traduction',
+                              'Langue native',
                               style: theme.textTheme.titleMedium,
                             ),
                             const SizedBox(height: 10),
@@ -214,8 +215,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Utilisée pour la traduction automatique et la '
-                              'voix.',
+                              'La langue que tu parles, utilisée pour la '
+                              'traduction automatique et la voix.',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),

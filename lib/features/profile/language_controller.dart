@@ -5,7 +5,11 @@ import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/models/app_user.dart';
 
-/// Langue et mode de discussion de l'utilisateur (contrat du bloc 0.11).
+/// Langue native de l'utilisateur et mode de discussion (contrat du bloc 0.11).
+///
+/// La langue choisie est la langue native de l'utilisateur (celle qu'il parle
+/// et lit) : elle sert à la traduction (STT/TTS) et n'agit pas sur la langue
+/// de l'interface, qui reste en français.
 ///
 /// L'état est appliqué **immédiatement** en local puis écrit dans
 /// `users/{uid}`. Si Firestore est indisponible, ou si l'utilisateur est un
@@ -23,7 +27,7 @@ class LanguageController extends ChangeNotifier {
   AppUser? _user;
   bool _loaded = false;
 
-  /// Langue d'affichage et de traduction choisie.
+  /// Langue native de l'utilisateur, utilisée pour la traduction.
   AppLanguage get language => _language;
 
   /// Mode préféré : texte ou vocal.
@@ -68,7 +72,7 @@ class LanguageController extends ChangeNotifier {
     }
   }
 
-  /// Change la langue et persiste `preferredLang`.
+  /// Change la langue native et persiste `preferredLang`.
   Future<void> setLanguage(AppLanguage value) async {
     if (_language == value) {
       return;
