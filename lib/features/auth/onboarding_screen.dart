@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/routes.dart';
+import 'package:easy_chat/features/auth/widgets/auth_images.dart';
 
-/// Onboarding en 3 pages, façon maquette : titre fort, visuel, indicateur de
-/// pages et bouton plein en bas. « Passer » mène directement à la connexion.
+/// Onboarding en 3 pages, façon maquette : titre fort, pile de photos
+/// inclinées, indicateur de pages et bouton plein en bas. « Passer » mène
+/// directement à la connexion.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -17,22 +19,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       title: 'Parle sans frontières',
       subtitle:
           'La traduction vocale en temps réel, entre le français et l’anglais.',
-      icon: Icons.translate_rounded,
-      secondaryIcon: Icons.record_voice_over_rounded,
+      photo: AuthImages.onboardingCall,
+      sidePhotos: [AuthImages.onboardingCafe, AuthImages.onboardingVideo],
+      fallbackIcon: Icons.translate_rounded,
     ),
     _OnboardingPage(
       title: 'Des messages traduits',
       subtitle:
           'Écris en français, ton correspondant lit en anglais. Et inversement.',
-      icon: Icons.forum_rounded,
-      secondaryIcon: Icons.auto_awesome_rounded,
+      photo: AuthImages.onboardingVideo,
+      sidePhotos: [AuthImages.onboardingChat, AuthImages.onboardingLaugh],
+      fallbackIcon: Icons.forum_rounded,
     ),
     _OnboardingPage(
       title: 'Des appels vraiment traduits',
       subtitle:
           'Ta voix devient du texte, traduit puis lu à voix haute. Sans barrière.',
-      icon: Icons.call_rounded,
-      secondaryIcon: Icons.graphic_eq_rounded,
+      photo: AuthImages.onboardingChat,
+      sidePhotos: [AuthImages.onboardingLaugh, AuthImages.onboardingCall],
+      fallbackIcon: Icons.call_rounded,
     ),
   ];
 
@@ -164,8 +169,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// Visuel du carrousel : deux cartes inclinées derrière une carte centrale.
-/// Remplace les photos de la maquette par un dégradé thème + icônes.
+/// Visuel du carrousel : deux cartes photos inclinées derrière une carte
+/// centrale, comme sur la maquette. Chaque carte garde un repli dégradé +
+/// icône si l'asset image n'est pas disponible.
 class _PageVisual extends StatelessWidget {
   const _PageVisual({
     required this.page,
@@ -202,12 +208,15 @@ class _PageVisual extends StatelessWidget {
             offset: Offset(-offset, 6),
             child: Transform.rotate(
               angle: -0.2,
-              child: _SideCard(
+              child: _PhotoCard(
                 width: sideWidth,
                 height: sideHeight,
-                icon: page.secondaryIcon,
+                radius: 22,
+                image: page.sidePhotos.first,
+                fallbackIcon: Icons.graphic_eq_rounded,
                 colors: [scheme.secondaryContainer, scheme.tertiaryContainer],
                 iconColor: scheme.onSecondaryContainer.withValues(alpha: 0.6),
+                iconSize: sideHeight * 0.17,
               ),
             ),
           ),
@@ -215,100 +224,65 @@ class _PageVisual extends StatelessWidget {
             offset: Offset(offset, 0),
             child: Transform.rotate(
               angle: 0.2,
-              child: _SideCard(
+              child: _PhotoCard(
                 width: sideWidth,
                 height: sideHeight,
-                icon: page.secondaryIcon,
+                radius: 22,
+                image: page.sidePhotos.last,
+                fallbackIcon: page.fallbackIcon,
                 colors: [scheme.tertiaryContainer, scheme.secondaryContainer],
                 iconColor: scheme.onTertiaryContainer.withValues(alpha: 0.55),
+                iconSize: sideHeight * 0.17,
               ),
             ),
           ),
-          _CenterCard(
+          _PhotoCard(
             width: cardWidth,
             height: height,
-            icon: page.icon,
+            radius: 26,
+            elevated: true,
+            image: page.photo,
+            fallbackIcon: page.fallbackIcon,
             colors: palette,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CenterCard extends StatelessWidget {
-  const _CenterCard({
-    required this.width,
-    required this.height,
-    required this.icon,
-    required this.colors,
-  });
-
-  final double width;
-  final double height;
-  final IconData icon;
-  final List<Color> colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: const BorderRadius.all(Radius.circular(26)),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: 0.22),
-            blurRadius: 24,
-            offset: const Offset(0, 14),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -height * 0.16,
-            right: -width * 0.22,
-            child: Container(
-              width: width * 0.8,
-              height: width * 0.8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.12),
-              ),
-            ),
-          ),
-          Center(
-            child: Icon(
-              icon,
-              size: height * 0.27,
-              color: Colors.white.withValues(alpha: 0.95),
-            ),
-          ),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 14,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                borderRadius: const BorderRadius.all(Radius.circular(10)),
-              ),
-              child: const Text(
-                'FR  ↔  EN',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.4,
+            iconColor: Colors.white.withValues(alpha: 0.95),
+            iconSize: height * 0.27,
+            child: Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(0, 40, 0, 14),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.58),
+                    ],
+                  ),
+                ),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                    ),
+                    child: const Text(
+                      'FR  ↔  EN',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -319,35 +293,79 @@ class _CenterCard extends StatelessWidget {
   }
 }
 
-class _SideCard extends StatelessWidget {
-  const _SideCard({
+/// Carte photo arrondie avec ombre portée, recadrage `cover` et repli
+/// dégradé + icône si l'image ne charge pas.
+class _PhotoCard extends StatelessWidget {
+  const _PhotoCard({
     required this.width,
     required this.height,
-    required this.icon,
+    required this.radius,
+    required this.image,
+    required this.fallbackIcon,
     required this.colors,
     required this.iconColor,
+    required this.iconSize,
+    this.elevated = false,
+    this.child,
   });
 
   final double width;
   final double height;
-  final IconData icon;
+  final double radius;
+  final String image;
+  final IconData fallbackIcon;
   final List<Color> colors;
   final Color iconColor;
+  final double iconSize;
+  final bool elevated;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final borderRadius = BorderRadius.all(Radius.circular(radius));
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        borderRadius: const BorderRadius.all(Radius.circular(22)),
+        borderRadius: borderRadius,
+        boxShadow: [
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: elevated ? 0.26 : 0.14),
+            blurRadius: elevated ? 24 : 12,
+            offset: Offset(0, elevated ? 14 : 6),
+          ),
+        ],
       ),
-      child: Icon(icon, size: height * 0.17, color: iconColor),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Repli visible uniquement si la photo ne se charge pas.
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: colors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Icon(fallbackIcon, size: iconSize, color: iconColor),
+            ),
+            Image.asset(
+              image,
+              fit: BoxFit.cover,
+              width: width,
+              height: height,
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
+            ),
+            ?child,
+          ],
+        ),
+      ),
     );
   }
 }
@@ -387,12 +405,20 @@ class _OnboardingPage {
   const _OnboardingPage({
     required this.title,
     required this.subtitle,
-    required this.icon,
-    required this.secondaryIcon,
+    required this.photo,
+    required this.sidePhotos,
+    required this.fallbackIcon,
   });
 
   final String title;
   final String subtitle;
-  final IconData icon;
-  final IconData secondaryIcon;
+
+  /// Photo principale (carte centrale).
+  final String photo;
+
+  /// Photos des deux cartes latérales (gauche puis droite).
+  final List<String> sidePhotos;
+
+  /// Icône de repli si la photo principale n'est pas disponible.
+  final IconData fallbackIcon;
 }
