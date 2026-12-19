@@ -87,12 +87,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _continue() {
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
-    } else {
-      navigator.pushReplacementNamed(AppRoutes.feed);
-    }
+    // « Continuer » termine la configuration du profil et donne accès à
+    // l'application (fil), avec une pile de navigation propre.
+    Navigator.of(
+      context,
+    ).pushNamedAndRemoveUntil(AppRoutes.feed, (route) => false);
   }
 
   Future<void> _signOut() async {

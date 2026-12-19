@@ -317,6 +317,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.mode, InteractionMode.voice);
     });
+
+    testWidgets('« Continuer » donne accès à l’application (fil)', (
+      tester,
+    ) async {
+      final controller = LanguageController();
+      await tester.pumpWidget(
+        _app(ProfileScreen(user: SampleData.me, controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Continuer'));
+      await tester.tap(find.text('Continuer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('route-feed'), findsOneWidget);
+      expect(find.text('Continuer'), findsNothing);
+    });
   });
 
   group('SettingsScreen', () {
