@@ -130,7 +130,9 @@ class _RegisterFormState extends State<_RegisterForm> {
                       const SizedBox(height: 20),
                       Text(
                         'Créer ton compte',
-                        style: theme.textTheme.headlineMedium,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: scheme.onSurface,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(

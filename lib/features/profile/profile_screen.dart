@@ -163,7 +163,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(height: 16),
                             Text(
                               'Ton profil',
-                              style: theme.textTheme.headlineMedium,
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                color: scheme.onSurface,
+                              ),
                             ),
                             const SizedBox(height: 8),
                             Text(
@@ -194,7 +196,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(height: 24),
                             Text(
                               'Langue native',
-                              style: theme.textTheme.titleMedium,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: scheme.onSurface,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             SegmentedChoice<AppLanguage>(
@@ -224,7 +228,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(height: 22),
                             Text(
                               'Mode de discussion',
-                              style: theme.textTheme.titleMedium,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: scheme.onSurface,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             SegmentedChoice<InteractionMode>(
@@ -404,7 +410,9 @@ class _InfoField extends StatelessWidget {
                   value.isEmpty ? '—' : value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: scheme.onSurface,
+                  ),
                 ),
               ],
             ),

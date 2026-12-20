@@ -98,7 +98,11 @@ class AuthTextField extends StatelessWidget {
       validator: validator,
       onFieldSubmitted: onSubmitted,
       onChanged: onChanged,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurface,
+      ),
       decoration: InputDecoration(
         hintText: hint,
         prefixIcon: Icon(icon, size: 20, color: scheme.onSurfaceVariant),

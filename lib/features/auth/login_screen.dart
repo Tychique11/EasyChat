@@ -121,7 +121,9 @@ class _LoginFormState extends State<_LoginForm> {
                       const SizedBox(height: 28),
                       Text(
                         'Bon retour !',
-                        style: theme.textTheme.headlineMedium,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: scheme.onSurface,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
