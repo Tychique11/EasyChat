@@ -215,12 +215,14 @@ class _SettingsBodyState extends State<_SettingsBody> {
                     const SizedBox(height: 12),
                     _SettingsSection(
                       icon: Icons.forum_outlined,
-                      title: 'Mode de discussion',
+                      title: 'Mode par défaut',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Comment tu préfères échanger',
+                            'Dans une conversation, tu peux passer du texte '
+                            'au vocal à tout moment, comme sur WhatsApp, et '
+                            'choisir la langue que tu parles.',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -259,7 +261,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
                               leading: const Icon(Icons.person_outline_rounded),
                               title: const Text('Profil'),
                               subtitle: const Text(
-                                'Nom, initiales, langue et mode',
+                                'Nom, initiales et langue native',
                               ),
                               trailing: const Icon(Icons.chevron_right_rounded),
                               shape: const RoundedRectangleBorder(
