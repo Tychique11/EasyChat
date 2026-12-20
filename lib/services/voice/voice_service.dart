@@ -57,18 +57,18 @@ class VoiceService {
     }
 
     try {
-          await _speech.listen(
-      listenOptions: SpeechListenOptions(
-        listenMode: ListenMode.dictation,
-        partialResults: true,
-        localeId: localeFor(language),
-      ),
-      onResult: (SpeechRecognitionResult result) {
-        latestWords = result.recognizedWords.trim();
-        if (result.finalResult) {
-          completeOnce(latestWords.isEmpty ? null : latestWords);
-        }
-      },
+      await _speech.listen(
+        listenOptions: SpeechListenOptions(
+          listenMode: ListenMode.dictation,
+          partialResults: true,
+          localeId: localeFor(language),
+        ),
+        onResult: (SpeechRecognitionResult result) {
+          latestWords = result.recognizedWords.trim();
+          if (result.finalResult) {
+            completeOnce(latestWords.isEmpty ? null : latestWords);
+          }
+        },
       );
 
       final result = await completer.future.timeout(
