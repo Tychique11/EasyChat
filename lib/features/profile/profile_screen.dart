@@ -11,7 +11,11 @@ import 'package:easy_chat/features/profile/provider_utils.dart';
 import 'package:easy_chat/features/profile/segmented_choice.dart';
 import 'package:easy_chat/models/app_user.dart';
 
-/// Profil : nom, e-mail, avatar à initiales, langue et mode de discussion.
+/// Profil : nom, e-mail, avatar à initiales et langue native.
+///
+/// Le mode Texte / Vocal ne se choisit pas ici : comme sur WhatsApp, il se
+/// bascule dans la conversation (clavier ou micro), en même temps que la
+/// langue que l'utilisateur parle à ce moment-là.
 ///
 /// Fonctionne branché sur le `Provider<LanguageController>` du Membre 1, ou de
 /// façon autonome (contrôleur local + `SampleData.me`) tant que l'auth n'est
@@ -169,8 +173,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Choisis ta langue native et ton mode de '
-                              'discussion.',
+                              'Choisis la langue que tu parles.',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: scheme.onSurfaceVariant,
                                 fontSize: 15,
@@ -221,38 +224,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Text(
                               'La langue que tu parles, utilisée pour la '
                               'traduction automatique et la voix.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 22),
-                            Text(
-                              'Mode de discussion',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            SegmentedChoice<InteractionMode>(
-                              selected: controller.mode,
-                              onChanged: controller.setMode,
-                              options: const [
-                                ChoiceOption(
-                                  value: InteractionMode.text,
-                                  label: 'Texte',
-                                  icon: Icons.keyboard_alt_outlined,
-                                ),
-                                ChoiceOption(
-                                  value: InteractionMode.voice,
-                                  label: 'Vocal',
-                                  icon: Icons.mic_none_rounded,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Texte : tu écris tes messages. Vocal : tu les '
-                              'dictes à la voix.',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),

@@ -291,7 +291,7 @@ void main() {
   });
 
   group('ProfileScreen', () {
-    testWidgets('affiche le profil mock et sauvegarde langue + mode', (
+    testWidgets('affiche le profil mock et sauvegarde la langue native', (
       tester,
     ) async {
       final controller = LanguageController();
@@ -308,15 +308,18 @@ void main() {
       expect(find.text('Langue native'), findsOneWidget);
       expect(controller.language, AppLanguage.fr);
 
+      // Le mode Texte / Vocal n'est pas demandé au démarrage sur le profil :
+      // il se choisit dans la conversation, comme sur WhatsApp.
+      expect(find.text('Mode de discussion'), findsNothing);
+      expect(find.text('Mode par défaut'), findsNothing);
+      expect(find.text('Texte'), findsNothing);
+      expect(find.text('Vocal'), findsNothing);
+
       await tester.ensureVisible(find.text('English'));
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
       expect(controller.language, AppLanguage.en);
-
-      await tester.ensureVisible(find.text('Vocal'));
-      await tester.tap(find.text('Vocal'));
-      await tester.pumpAndSettle();
-      expect(controller.mode, InteractionMode.voice);
+      expect(controller.mode, InteractionMode.text);
     });
 
     testWidgets('« Continuer » donne accès à l’application (fil)', (
@@ -353,11 +356,18 @@ void main() {
       expect(find.text('Paramètres'), findsOneWidget);
       expect(find.text('Apparence'), findsOneWidget);
       expect(find.textContaining('Ta langue native'), findsOneWidget);
+      expect(find.text('Mode par défaut'), findsOneWidget);
+      expect(find.textContaining('comme sur WhatsApp'), findsOneWidget);
       expect(theme.mode, ThemeMode.system);
 
       await tester.tap(find.text('Sombre'));
       await tester.pumpAndSettle();
       expect(theme.mode, ThemeMode.dark);
+
+      await tester.ensureVisible(find.text('Vocal'));
+      await tester.tap(find.text('Vocal'));
+      await tester.pumpAndSettle();
+      expect(language.mode, InteractionMode.voice);
 
       theme.dispose();
       language.dispose();
