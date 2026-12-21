@@ -8,11 +8,7 @@ import 'package:easy_chat/services/translation/translation_service.dart';
 
 /// Messagerie `messages/{id}` avec traduction automatique et repli local.
 class ChatService {
-  ChatService({
-    this._firestore,
-    this.demo = false,
-    this.translation,
-  });
+  ChatService({this._firestore, this.demo = false, this.translation});
 
   final FirebaseFirestore? _firestore;
   final bool demo;

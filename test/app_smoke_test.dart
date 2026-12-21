@@ -10,10 +10,7 @@ void main() {
     await tester.pumpWidget(const EasyChatApp(themeMode: ThemeMode.dark));
 
     expect(find.text('EasyChat'), findsOneWidget);
-    expect(
-      find.text('PARLE LIBREMENT · CONNECTE LE MONDE'),
-      findsOneWidget,
-    );
+    expect(find.text('PARLE LIBREMENT · CONNECTE LE MONDE'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 }

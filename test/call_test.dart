@@ -10,10 +10,7 @@ void main() {
 
     expect((await service.watchCall('c1').first).phase, CallPhase.idle);
 
-    await service.startTranslatedCall(
-      callId: 'c1',
-      myLanguage: AppLanguage.fr,
-    );
+    await service.startTranslatedCall(callId: 'c1', myLanguage: AppLanguage.fr);
 
     final state = await service.watchCall('c1').first;
     expect(state.phase, CallPhase.active);
@@ -24,10 +21,7 @@ void main() {
   test('transcription et fin d’appel restent dans le stockage local', () async {
     final service = CallService(demo: true);
 
-    await service.startTranslatedCall(
-      callId: 'c2',
-      myLanguage: AppLanguage.fr,
-    );
+    await service.startTranslatedCall(callId: 'c2', myLanguage: AppLanguage.fr);
     await service.sendTranscription(
       callId: 'c2',
       text: 'Bonjour',

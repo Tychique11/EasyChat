@@ -28,15 +28,12 @@ class TranslationService {
       final uri = Uri.https(
         'api.mymemory.translated.net',
         '/get',
-        <String, String>{
-          'q': source,
-          'langpair': '${from.code}|${to.code}',
-        },
+        <String, String>{'q': source, 'langpair': '${from.code}|${to.code}'},
       );
 
-      final response = await _client.get(uri).timeout(
-        const Duration(seconds: 8),
-      );
+      final response = await _client
+          .get(uri)
+          .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
         return text;
       }

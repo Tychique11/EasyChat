@@ -128,10 +128,9 @@ class _ChatScreenState extends State<ChatScreen> {
             icon: const Icon(Icons.call),
             tooltip: 'Appel traduit',
             onPressed: () {
-              Navigator.of(context).pushNamed(
-                AppRoutes.call,
-                arguments: widget.conversationId,
-              );
+              Navigator.of(
+                context,
+              ).pushNamed(AppRoutes.call, arguments: widget.conversationId);
             },
           ),
           Padding(

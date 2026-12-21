@@ -57,7 +57,10 @@ class CallState {
     remoteLanguage: myLanguage.other,
   );
 
-  factory CallState.fromMap(Map<String, dynamic> map, {required String callId}) {
+  factory CallState.fromMap(
+    Map<String, dynamic> map, {
+    required String callId,
+  }) {
     final myLanguage = AppLanguageX.fromCode(readString(map['myLanguage']));
     return CallState(
       callId: callId,

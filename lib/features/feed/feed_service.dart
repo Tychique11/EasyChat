@@ -16,11 +16,8 @@ import '../../services/translation/translation_service.dart';
 /// En mode démo, les publications créées sont conservées en mémoire via
 /// [DemoStore] et la traduction est appliquée à la publication.
 class FeedService {
-  FeedService({
-    this._firestore,
-    this.demo = false,
-    this.translation,
-  }) : _fallback = SampleData.posts;
+  FeedService({this._firestore, this.demo = false, this.translation})
+    : _fallback = SampleData.posts;
 
   /// Variante de test : remplace le repli Firestore par une liste maîtrisée.
   FeedService.withFallback(

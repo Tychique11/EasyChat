@@ -52,9 +52,10 @@ class CallService {
   Stream<CallState> watchCall(String callId) async* {
     if (demo) {
       yield _localState(callId);
-      yield* Stream<CallState>.periodic(const Duration(milliseconds: 400), (
-        _,
-      ) => _localState(callId));
+      yield* Stream<CallState>.periodic(
+        const Duration(milliseconds: 400),
+        (_) => _localState(callId),
+      );
       return;
     }
 

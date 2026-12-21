@@ -55,12 +55,10 @@ class EasyChatApp extends StatelessWidget {
       initialRoute: initialRoute,
       routes: <String, WidgetBuilder>{
         AppRoutes.home: (_) => const SplashScreen(),
-        AppRoutes.login: (context) => LoginScreen(
-          authService: maybeRead<AuthService>(context),
-        ),
-        AppRoutes.register: (context) => RegisterScreen(
-          authService: maybeRead<AuthService>(context),
-        ),
+        AppRoutes.login: (context) =>
+            LoginScreen(authService: maybeRead<AuthService>(context)),
+        AppRoutes.register: (context) =>
+            RegisterScreen(authService: maybeRead<AuthService>(context)),
         AppRoutes.feed: (context) {
           final viewer = _viewerOf(context);
           final language = maybeRead<LanguageController>(context);
@@ -118,9 +116,8 @@ class EasyChatApp extends StatelessWidget {
         ),
         ...routes,
       },
-      onUnknownRoute: (_) => MaterialPageRoute<dynamic>(
-        builder: (_) => const SplashScreen(),
-      ),
+      onUnknownRoute: (_) =>
+          MaterialPageRoute<dynamic>(builder: (_) => const SplashScreen()),
     );
   }
 
@@ -146,7 +143,10 @@ class EasyChatApp extends StatelessWidget {
 
   /// Le micro n'existe pas sur navigateur/desktop : on renvoie `null` et les
   /// écrans affichent un message clair au lieu de lever `MissingPluginException`.
-  static Future<String?> _voiceInput(BuildContext context, AppLanguage lang) async {
+  static Future<String?> _voiceInput(
+    BuildContext context,
+    AppLanguage lang,
+  ) async {
     if (kIsWeb) {
       return null;
     }

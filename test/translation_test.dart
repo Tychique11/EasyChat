@@ -14,9 +14,7 @@ void main() {
       expect(request.url.queryParameters['langpair'], 'fr|en');
       return Response(
         jsonEncode(<String, dynamic>{
-          'responseData': <String, dynamic>{
-            'translatedText': "I&#39;m fine",
-          },
+          'responseData': <String, dynamic>{'translatedText': "I&#39;m fine"},
         }),
         200,
       );

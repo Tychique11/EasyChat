@@ -85,9 +85,9 @@ class _CallScreenState extends State<CallScreen> {
 
   void _snack(String message) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -193,7 +193,10 @@ class _CallScreenState extends State<CallScreen> {
                         style: theme.textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 8),
-                      Text(_formattedDuration, style: theme.textTheme.titleLarge),
+                      Text(
+                        _formattedDuration,
+                        style: theme.textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         state.phase == CallPhase.ended
@@ -249,9 +252,7 @@ class _CallScreenState extends State<CallScreen> {
                     icon: _microphoneMuted ? Icons.mic_off : Icons.mic,
                     label: _microphoneMuted ? 'Activer' : 'Muet',
                     onPressed: () {
-                      setState(
-                        () => _microphoneMuted = !_microphoneMuted,
-                      );
+                      setState(() => _microphoneMuted = !_microphoneMuted);
                     },
                   ),
                   _CallControl(
@@ -265,9 +266,7 @@ class _CallScreenState extends State<CallScreen> {
                     icon: _speakerEnabled ? Icons.volume_up : Icons.volume_down,
                     label: 'Haut-parleur',
                     onPressed: () {
-                      setState(
-                        () => _speakerEnabled = !_speakerEnabled,
-                      );
+                      setState(() => _speakerEnabled = !_speakerEnabled);
                     },
                   ),
                   _CallControl(
