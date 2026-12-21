@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.easychat.easy_chat"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -3,17 +3,28 @@
 Application de messagerie et de réseau social **FR ↔ EN**, en texte et en vocal.
 Cible : Android et iOS (Flutter 3.44 / Dart 3.12).
 
-## Démarrage
+## Démarrage (selon la machine du testeur)
 
 ```bash
-cd D:\EasyChat
+git clone https://github.com/Tychique11/EasyChat.git
+cd EasyChat
 flutter pub get
 flutter analyze
 flutter test
-flutter run        # sur un appareil ou émulateur
 ```
 
-> Les builds APK / IPA ne sont pas encore générés : on reste en développement.
+Le projet est configuré pour **Android, iOS et Web**. Lance-le selon ce que tu as sous la main :
+
+| Plateforme | Commande | Prérequis |
+|---|---|---|
+| **Android** (émulateur ou téléphone) | `flutter devices` puis `flutter run -d <id>` | Android SDK **37** installé (`sdkmanager "platforms;android-37"`) — obligatoire à cause de `permission_handler_android` |
+| **Navigateur** | `flutter run -d chrome` ou `flutter build web` | Chrome/Edge. Firebase et le micro ne sont pas disponibles : l’app démarre quand même avec les données fictives (`bootstrap.dart` tolère l’échec Firebase) |
+| **Windows / macOS / Linux** | `flutter run -d windows` (ou `macos` / `linux`) | Le widget testing et l’UI fonctionnent ; le micro/STT natif reste indisponible |
+| **iOS** | `flutter run` sur un Mac, ou ouvrir `ios/Runner.xcworkspace` dans Xcode | **macOS + Xcode uniquement** (impossible depuis Windows/Linux) |
+
+> Sur navigateur et desktop, le bouton vocal n’est pas fonctionnel : la voix complète (STT → traduction → TTS) se teste sur Android/iOS. Les écrans et le fil d’actualité restent testables partout grâce aux mocks.
+
+> Un APK de debug est déjà généré : `build/app/outputs/flutter-apk/app-debug.apk`.
 
 ## Architecture
 
