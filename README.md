@@ -22,9 +22,17 @@ Le projet est configuré pour **Android, iOS et Web**. Lance-le selon ce que tu 
 | **Windows / macOS / Linux** | `flutter run -d windows` (ou `macos` / `linux`) | Le widget testing et l’UI fonctionnent ; le micro/STT natif reste indisponible |
 | **iOS** | `flutter run` sur un Mac, ou ouvrir `ios/Runner.xcworkspace` dans Xcode | **macOS + Xcode uniquement** (impossible depuis Windows/Linux) |
 
-> Sur navigateur et desktop, le bouton vocal n’est pas fonctionnel : la voix complète (STT → traduction → TTS) se teste sur Android/iOS. Les écrans et le fil d’actualité restent testables partout grâce aux mocks.
+> Sur navigateur et desktop, le bouton vocal n’est pas fonctionnel : la voix complète (STT → traduction → TTS) se teste sur Android/iOS. Les écrans, le fil, la messagerie et les appels restent testables partout grâce au **mode démo local** (`DemoStore`) : connexion, publications, messages et traduction fonctionnent sans Firebase.
 
-> Un APK de debug est déjà généré : `build/app/outputs/flutter-apk/app-debug.apk`.
+> Un APK de debug est déjà généré : `build/app/outputs/flutter-apk/app-debug.apk`. Le build web est généré dans `build/web`.
+
+## Parcours intégré
+
+`Splash → Onboarding → Connexion/Inscription → Fil → Création de post → Conversations → Chat → Appel traduit → Profil → Réglages`
+
+Toutes les routes de `AppRoutes` sont branchées dans `lib/app.dart`. Les services sont créés dans `lib/main.dart` et injectés avec `provider` : `ThemeController`, `LanguageController`, `AuthService`, `VoiceService`, `TranslationService`, `FeedService`, `ChatService`, `CallService`.
+
+La traduction utilise MyMemory (gratuit, sans clé) et retombe sur le texte original si le réseau est indisponible. En mode démo, les écritures restent en mémoire pendant la session.
 
 ## Architecture
 
@@ -77,7 +85,8 @@ Ne jamais committer directement sur `main` ou `dev` : PR vers `dev` + 1 review.
 - [x] Dépendances Firebase, vocal et traduction
 - [x] Dépôt GitHub public + protections de branches (PR + 1 review)
 - [x] Firebase Auth + Firestore (plan Spark gratuit, Storage non utilisé)
-- [ ] Modules des membres 2 à 6
+- [x] Modules des membres 2 à 6 intégrés (auth, profil, feed, chat, appel, vocal, traduction)
+- [x] Routes branchées + mode démo sans Firebase (web/desktop)
 
 ---
 

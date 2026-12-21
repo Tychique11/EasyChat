@@ -1,31 +1,52 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/enums/app_enums.dart';
+import '../../core/mock/demo_store.dart';
 import '../../core/mock/sample_data.dart';
 import '../../models/app_user.dart';
 import '../../models/social_post.dart';
+import '../../services/translation/translation_service.dart';
 
 /// Accès aux publications du fil d'actualité.
 ///
-/// Le service fonctionne avec Firestore quand il est disponible et retombe
-/// sur les données fictives sinon : les écrans peuvent donc être développés
-/// avant l'intégration de l'authentification et de Firebase.
+/// Le service fonctionne avec Firestore quand il est disponible et retombe sur
+/// les données fictives sinon : les écrans restent testables sans Firebase.
+/// En mode démo, les publications créées sont conservées en mémoire via
+/// [DemoStore] et la traduction est appliquée à la publication.
 class FeedService {
-  FeedService({this._firestore}) : _fallback = SampleData.posts;
+  FeedService({
+    this._firestore,
+    this.demo = false,
+    this.translation,
+  }) : _fallback = SampleData.posts;
 
   /// Variante de test : remplace le repli Firestore par une liste maîtrisée.
-  FeedService.withFallback(this._fallback) : _firestore = null;
+  FeedService.withFallback(
+    this._fallback, {
+    this.demo = false,
+    this.translation,
+  }) : _firestore = null;
 
   final FirebaseFirestore? _firestore;
   final List<SocialPost> _fallback;
+  final bool demo;
+  final TranslationService? translation;
 
   FirebaseFirestore get _store => _firestore ?? FirebaseFirestore.instance;
 
   /// Diffuse les publications, les plus récentes en premier.
-  ///
-  /// Une erreur Firestore (par exemple Firebase non initialisé dans un test)
-  /// ou une collection vide déclenche le retour aux données fictives.
   Stream<List<SocialPost>> watchPosts() async* {
+    if (demo) {
+      yield List<SocialPost>.unmodifiable(DemoStore.posts);
+      yield* Stream<List<SocialPost>>.periodic(
+        const Duration(milliseconds: 400),
+        (_) => List<SocialPost>.unmodifiable(DemoStore.posts),
+      );
+      return;
+    }
+
     try {
       final snapshot = _store
           .collection(SocialPost.collectionName)
@@ -49,20 +70,35 @@ class FeedService {
     bool voice = false,
   }) async {
     final originalLang = language ?? author.preferredLang;
-    final ref = _store.collection(SocialPost.collectionName).doc();
+    final translatedText = await translation?.translate(
+      text,
+      from: originalLang,
+      to: originalLang.other,
+    );
+
     final post = SocialPost(
-      id: ref.id,
+      id: demo
+          ? 'demo-${DateTime.now().microsecondsSinceEpoch}'
+          : _store.collection(SocialPost.collectionName).doc().id,
       authorId: author.id,
       authorName: author.name,
       originalText: text,
       originalLang: originalLang,
       targetLang: originalLang.other,
       type: voice ? PostType.voice : PostType.text,
-      translatedText: null,
+      translatedText: translatedText,
       createdAt: DateTime.now(),
     );
 
-    await ref.set(post.toMap());
+    if (demo) {
+      DemoStore.posts.insert(0, post);
+      return post;
+    }
+
+    await _store
+        .collection(SocialPost.collectionName)
+        .doc(post.id)
+        .set(post.toMap());
     return post;
   }
 
@@ -76,6 +112,16 @@ class FeedService {
       likedBy.remove(uid);
     } else {
       likedBy.add(uid);
+    }
+
+    if (demo) {
+      final index = DemoStore.posts.indexWhere((item) => item.id == post.id);
+      if (index != -1) {
+        DemoStore.posts[index] = DemoStore.posts[index].copyWith(
+          likedBy: likedBy,
+        );
+      }
+      return;
     }
 
     await _store.collection(SocialPost.collectionName).doc(post.id).update({
