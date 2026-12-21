@@ -11,9 +11,7 @@ import '../../models/social_post.dart';
 /// sur les données fictives sinon : les écrans peuvent donc être développés
 /// avant l'intégration de l'authentification et de Firebase.
 class FeedService {
-  FeedService({FirebaseFirestore? firestore})
-    : _firestore = firestore,
-      _fallback = SampleData.posts;
+  FeedService({this._firestore}) : _fallback = SampleData.posts;
 
   /// Variante de test : remplace le repli Firestore par une liste maîtrisée.
   FeedService.withFallback(this._fallback) : _firestore = null;
