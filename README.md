@@ -24,6 +24,8 @@ Le projet est configuré pour **Android, iOS et Web**. Lance-le selon ce que tu 
 
 > Sur navigateur et desktop, le bouton vocal n’est pas fonctionnel : la voix complète (STT → traduction → TTS) se teste sur Android/iOS. Les écrans, le fil, la messagerie et les appels restent testables partout grâce au **mode démo local** (`DemoStore`) : connexion, publications, messages et traduction fonctionnent sans Firebase.
 
+> Si `flutter run -d chrome` reste sur `Waiting for connection...` puis affiche une page blanche (compilation debug DDC très lente sur certaines machines), utilise `flutter run -d chrome --release`. Alternative sans hot-reload : `flutter build web` puis `python -m http.server 8081 --directory build\web` et ouvrir `http://localhost:8081`.
+
 > Un APK de debug est déjà généré : `build/app/outputs/flutter-apk/app-debug.apk`. Le build web est généré dans `build/web`.
 
 ## Parcours intégré
