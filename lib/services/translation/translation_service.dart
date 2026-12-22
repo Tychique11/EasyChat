@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/enums/app_enums.dart';
 
-/// Traduction FR ↔ EN via le service gratuit MyMemory.
+/// Traduction multilingue via le service gratuit MyMemory (10 langues EasyChat).
 ///
 /// Aucune clé d'API n'est nécessaire. En cas d'erreur réseau, de délai dépassé
 /// ou de réponse inexploitable, le texte d'origine est renvoyé : l'application
