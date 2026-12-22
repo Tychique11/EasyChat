@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/auth/widgets/auth_widgets.dart';
 import 'package:easy_chat/features/profile/initials.dart';
 import 'package:easy_chat/features/profile/language_controller.dart';
+import 'package:easy_chat/features/profile/language_picker.dart';
 import 'package:easy_chat/features/profile/provider_utils.dart';
-import 'package:easy_chat/features/profile/segmented_choice.dart';
 import 'package:easy_chat/models/app_user.dart';
 
 /// Profil : nom, e-mail, avatar à initiales et langue native.
@@ -204,21 +203,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            SegmentedChoice<AppLanguage>(
-                              selected: controller.language,
+                            LanguagePicker(
+                              value: controller.language,
                               onChanged: controller.setLanguage,
-                              options: const [
-                                ChoiceOption(
-                                  value: AppLanguage.fr,
-                                  label: 'Français',
-                                  code: 'FR',
-                                ),
-                                ChoiceOption(
-                                  value: AppLanguage.en,
-                                  label: 'English',
-                                  code: 'EN',
-                                ),
-                              ],
+                              label: 'Choisir une langue',
                             ),
                             const SizedBox(height: 8),
                             Text(

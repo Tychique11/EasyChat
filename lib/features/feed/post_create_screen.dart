@@ -112,7 +112,7 @@ class _PostCreateScreenState extends State<PostCreateScreen> {
               autocorrect: true,
               decoration: const InputDecoration(
                 labelText: 'Votre message',
-                hintText: 'Partagez quelque chose en français ou en anglais…',
+                hintText: 'Partagez quelque chose dans votre langue…',
                 alignLabelWithHint: true,
               ),
               onChanged: (_) {

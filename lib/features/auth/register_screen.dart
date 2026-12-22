@@ -4,6 +4,8 @@ import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/auth/auth_validators.dart';
 import 'package:easy_chat/features/auth/widgets/auth_widgets.dart';
+import 'package:easy_chat/features/profile/language_controller.dart';
+import 'package:easy_chat/features/profile/provider_utils.dart';
 
 /// Inscription e-mail / mot de passe, fidèle à la maquette « Create your
 /// account » (sans la section de connexion sociale, non disponible sur Spark).
@@ -83,9 +85,23 @@ class _RegisterFormState extends State<_RegisterForm> {
         return;
       }
       // Connexion automatique : le compte est actif dès l'inscription.
-      Navigator.of(
-        context,
-      ).pushNamedAndRemoveUntil(AppRoutes.feed, (route) => false);
+      final language = maybeRead<LanguageController>(context);
+      if (language != null) {
+        final chosen = language.language;
+        await language.load(user);
+        // Conserve la langue choisie avant l'inscription pour le nouveau compte.
+        if (chosen != user.preferredLang) {
+          await language.setLanguage(chosen);
+        }
+      }
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.profileSetup,
+        (route) => false,
+        arguments: user,
+      );
     } on AuthException catch (error) {
       if (!mounted) {
         return;

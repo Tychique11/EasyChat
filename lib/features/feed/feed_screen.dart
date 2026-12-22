@@ -6,6 +6,7 @@ import '../../core/enums/app_enums.dart';
 import '../../core/mock/sample_data.dart';
 import '../../core/routes.dart';
 import '../../models/app_user.dart';
+import '../../features/profile/language_picker.dart';
 import '../../models/social_post.dart';
 import 'feed_service.dart';
 
@@ -15,7 +16,7 @@ abstract class FeedLanguageController {
   Future<void> setLanguage(AppLanguage value);
 }
 
-/// Fil d'actualité FR ↔ EN, avec repli immédiat sur les données fictives.
+/// Fil d'actualité multilingue, avec repli immédiat sur les données fictives.
 class FeedScreen extends StatefulWidget {
   const FeedScreen({
     super.key,
@@ -40,9 +41,10 @@ class _FeedScreenState extends State<FeedScreen> {
   @override
   void initState() {
     super.initState();
-    // Charge les tables de dates nécessaires aux deux locales de l'application.
-    initializeDateFormatting('fr_FR');
-    initializeDateFormatting('en_US');
+    // Charge les tables de dates des locales supportées.
+    for (final language in AppLanguage.values) {
+      initializeDateFormatting(language.localeCode);
+    }
   }
 
   late AppLanguage _localLanguage =
@@ -82,9 +84,14 @@ class _FeedScreenState extends State<FeedScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: _LanguageToggle(
-              language: currentLanguage,
-              onChanged: _changeLanguage,
+            child: SizedBox(
+              width: 150,
+              child: LanguagePicker(
+                value: currentLanguage,
+                onChanged: _changeLanguage,
+                label: 'Voir en',
+                compact: true,
+              ),
             ),
           ),
         ],
@@ -124,32 +131,6 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 }
 
-class _LanguageToggle extends StatelessWidget {
-  const _LanguageToggle({required this.language, required this.onChanged});
-
-  final AppLanguage language;
-  final Future<void> Function(AppLanguage value) onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return SegmentedButton<AppLanguage>(
-      segments: const [
-        ButtonSegment(value: AppLanguage.fr, label: Text('FR')),
-        ButtonSegment(value: AppLanguage.en, label: Text('EN')),
-      ],
-      selected: {language},
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      onSelectionChanged: (selection) => onChanged(selection.first),
-    );
-  }
-}
-
 class _PostCard extends StatelessWidget {
   const _PostCard({
     required this.post,
@@ -170,9 +151,7 @@ class _PostCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final date = post.createdAt == null
         ? ''
-        : DateFormat.yMMMd(
-            viewerLanguage == AppLanguage.fr ? 'fr_FR' : 'en_US',
-          ).format(post.createdAt!);
+        : DateFormat.yMMMd(viewerLanguage.localeCode).format(post.createdAt!);
 
     return Card(
       child: Padding(
@@ -207,7 +186,7 @@ class _PostCard extends StatelessWidget {
                 ),
                 Chip(
                   label: Text(
-                    post.originalLang.code.toUpperCase(),
+                    post.originalLang.shortCode,
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),

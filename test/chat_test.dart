@@ -1,0 +1,90 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:easy_chat/core/mock/sample_data.dart';
+import 'package:easy_chat/features/chat/chat_screen.dart';
+import 'package:easy_chat/features/chat/chat_service.dart';
+import 'package:easy_chat/models/chat_message.dart';
+
+class FakeChatService extends Fake implements ChatService {
+  @override
+  Stream<List<ChatMessage>> watchMessages(String conversationId) {
+    return Stream.value(
+      SampleData.messages
+          .where((message) => message.conversationId == conversationId)
+          .toList(),
+    );
+  }
+
+  @override
+  Future<void> sendMessage(ChatMessage message) async {}
+}
+
+void main() {
+  late FakeChatService fakeChatService;
+
+  setUp(() {
+    fakeChatService = FakeChatService();
+  });
+
+  testWidgets('ChatScreen affiche les messages de démonstration', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChatScreen(
+          conversationId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerName: 'Bradley Hounkpe',
+          chatService: fakeChatService,
+        ),
+      ),
+    );
+
+    await tester.pump();
+
+    expect(find.text('Hi! Shall we test real-time messaging?'), findsOneWidget);
+    expect(
+      find.text('Oui, je reçois tes messages instantanément.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ChatScreen aligne correctement les messages', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChatScreen(
+          conversationId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerName: 'Bradley Hounkpe',
+          chatService: fakeChatService,
+        ),
+      ),
+    );
+
+    await tester.pump();
+
+    final firstBubble = tester.widget<Align>(
+      find
+          .ancestor(
+            of: find.text('Hi! Shall we test real-time messaging?'),
+            matching: find.byType(Align),
+          )
+          .first,
+    );
+
+    final secondBubble = tester.widget<Align>(
+      find
+          .ancestor(
+            of: find.text('Oui, je reçois tes messages instantanément.'),
+            matching: find.byType(Align),
+          )
+          .first,
+    );
+
+    expect(firstBubble.alignment, Alignment.centerLeft);
+    expect(secondBubble.alignment, Alignment.centerRight);
+  });
+}

@@ -26,6 +26,7 @@ service cloud.firestore {
         && resource.data.senderId == request.auth.uid;
     }
 
+
     match /calls/{callId} {
       allow read, write: if signedIn();
     }

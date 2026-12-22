@@ -300,11 +300,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('M'), findsOneWidget);
-      expect(find.text('Moi'), findsOneWidget);
-      expect(find.text('moi@easychat.test'), findsOneWidget);
+      expect(find.text('TA'), findsOneWidget);
+      expect(find.text('Tychique AHISSOU'), findsOneWidget);
+      expect(find.text('tychiqueahissou@gmail.com'), findsOneWidget);
       expect(find.text('Français'), findsOneWidget);
-      expect(find.text('English'), findsOneWidget);
+      expect(find.text('English'), findsNothing);
       expect(find.text('Langue native'), findsOneWidget);
       expect(controller.language, AppLanguage.fr);
 
@@ -315,8 +315,12 @@ void main() {
       expect(find.text('Texte'), findsNothing);
       expect(find.text('Vocal'), findsNothing);
 
-      await tester.ensureVisible(find.text('English'));
-      await tester.tap(find.text('English'));
+      await tester.ensureVisible(
+        find.byType(DropdownButtonFormField<AppLanguage>),
+      );
+      await tester.tap(find.byType(DropdownButtonFormField<AppLanguage>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
       expect(controller.language, AppLanguage.en);
       expect(controller.mode, InteractionMode.text);
@@ -354,20 +358,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Paramètres'), findsOneWidget);
-      expect(find.text('Apparence'), findsOneWidget);
-      expect(find.textContaining('Ta langue native'), findsOneWidget);
-      expect(find.text('Mode par défaut'), findsOneWidget);
-      expect(find.textContaining('comme sur WhatsApp'), findsOneWidget);
+      expect(find.text('Informations personnelles'), findsOneWidget);
+      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('Thème'), findsOneWidget);
       expect(theme.mode, ThemeMode.system);
 
+      await tester.tap(find.text('Thème'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sombre'));
       await tester.pumpAndSettle();
       expect(theme.mode, ThemeMode.dark);
-
-      await tester.ensureVisible(find.text('Vocal'));
-      await tester.tap(find.text('Vocal'));
-      await tester.pumpAndSettle();
-      expect(language.mode, InteractionMode.voice);
 
       theme.dispose();
       language.dispose();

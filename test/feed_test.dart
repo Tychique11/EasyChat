@@ -34,12 +34,9 @@ void main() {
 
     expect(find.text(SampleData.posts.first.translatedText!), findsNothing);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SegmentedButton<AppLanguage>),
-        matching: find.text('EN'),
-      ),
-    );
+    await tester.tap(find.byType(DropdownButtonFormField<AppLanguage>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English').last);
     await tester.pumpAndSettle();
 
     expect(find.text(SampleData.posts.first.translatedText!), findsOneWidget);
@@ -51,7 +48,7 @@ void main() {
 
     expect(withoutLikes.likeCount, 0);
     expect(withLikes.likeCount, 2);
-    expect(withLikes.likedBy, contains('me'));
+    expect(withLikes.likedBy, contains(SampleData.me.id));
   });
 
   testWidgets('la création de post valide le texte vide', (tester) async {

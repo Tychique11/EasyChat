@@ -16,7 +16,7 @@ import 'package:easy_chat/features/auth/widgets/auth_images.dart';
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
-    this.delay = const Duration(milliseconds: 1600),
+    this.delay = const Duration(milliseconds: 3500),
     this.isAuthenticated,
     this.onFinished,
   });

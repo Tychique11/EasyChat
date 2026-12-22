@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.easychat.easy_chat"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -24,6 +24,14 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    packaging {
+        jniLibs {
+            // Android 15+ 16 KB page-size compatibility: keep native .so files
+            // uncompressed and do not extract them into an incompatible location.
+            useLegacyPackaging = false
+        }
     }
 
     buildTypes {

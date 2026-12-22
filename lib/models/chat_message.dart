@@ -56,6 +56,14 @@ class ChatMessage {
       ? originalText
       : (translatedText ?? originalText);
 
+  /// Texte affiché par défaut (traduit si disponible).
+  String get displayText =>
+      (translatedText != null && translatedText!.trim().isNotEmpty)
+      ? translatedText!
+      : originalText;
+
+  Map<String, dynamic> toFirestore() => toMap();
+
   Map<String, dynamic> toMap() => {
     'id': id,
     'conversationId': conversationId,
