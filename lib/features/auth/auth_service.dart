@@ -37,6 +37,8 @@ class AuthService {
   /// Mode démonstration : connexion locale sans Firebase (web/desktop).
   final bool demo;
 
+  AppUser? _demoCurrentUser;
+
   FirebaseAuth get _firebaseAuth => auth ?? FirebaseAuth.instance;
   FirebaseFirestore get _firebaseFirestore =>
       firestore ?? FirebaseFirestore.instance;
@@ -114,12 +116,18 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final cleanEmail = email.trim();
+    final cleanEmail = email.trim().toLowerCase();
     if (demo) {
+      for (final user in SampleData.users) {
+        if (user.email.toLowerCase() == cleanEmail) {
+          _demoCurrentUser = user;
+          return user;
+        }
+      }
       final localPart = cleanEmail.contains('@')
           ? cleanEmail.split('@').first
           : cleanEmail;
-      return AppUser(
+      final fallback = AppUser(
         id: 'demo-user',
         name: localPart.isEmpty ? 'Utilisateur' : localPart,
         email: cleanEmail,
@@ -127,6 +135,8 @@ class AuthService {
         preferredMode: InteractionMode.text,
         createdAt: DateTime.now(),
       );
+      _demoCurrentUser = fallback;
+      return fallback;
     }
     try {
       final credential = await _firebaseAuth.signInWithEmailAndPassword(
@@ -156,9 +166,31 @@ class AuthService {
     }
   }
 
+  /// Met à jour des champs de profil optionnels (best-effort).
+  Future<void> updateProfileFields({
+    required String uid,
+    String? gender,
+    DateTime? birthDate,
+    String? photoUrl,
+  }) async {
+    if (demo || uid.isEmpty) return;
+    final data = <String, dynamic>{};
+    if (gender != null) data['gender'] = gender;
+    if (birthDate != null) data['birthDate'] = Timestamp.fromDate(birthDate);
+    if (photoUrl != null) data['photoUrl'] = photoUrl;
+    if (data.isEmpty) return;
+    try {
+      await _firebaseFirestore
+          .collection(AppUser.collectionName)
+          .doc(uid)
+          .set(data, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
   /// Déconnecte l'utilisateur. N'échoue jamais côté UI.
   Future<void> signOut() async {
     if (demo) {
+      _demoCurrentUser = null;
       return;
     }
     try {
@@ -169,10 +201,10 @@ class AuthService {
   }
 
   /// Profil de l'utilisateur réellement connecté, ou `null` si personne
-  /// n'est connecté (ou si Firebase n'est pas disponible → fallback mock).
+  /// n'est connecté.
   Future<AppUser?> currentProfile() async {
     if (demo) {
-      return SampleData.me;
+      return _demoCurrentUser;
     }
     final firebaseUser = currentUser;
     if (firebaseUser == null) {

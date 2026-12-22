@@ -4,6 +4,8 @@ import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/auth/auth_validators.dart';
 import 'package:easy_chat/features/auth/widgets/auth_widgets.dart';
+import 'package:easy_chat/features/profile/language_controller.dart';
+import 'package:easy_chat/features/profile/provider_utils.dart';
 
 /// Connexion e-mail / mot de passe.
 ///
@@ -68,6 +70,13 @@ class _LoginFormState extends State<_LoginForm> {
           _loading = false;
           _error = 'Connexion impossible. Réessaie dans un instant.';
         });
+        return;
+      }
+      final language = maybeRead<LanguageController>(context);
+      if (language != null) {
+        await language.load(user);
+      }
+      if (!mounted) {
         return;
       }
       Navigator.of(context).pushReplacementNamed(AppRoutes.feed);

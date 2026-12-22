@@ -19,7 +19,7 @@ class FakeChatService extends Fake implements ChatService {
   }
 
   @override
-  Future<void> sendMessage(ChatMessage message, {bool intro = false}) async {}
+  Future<void> sendMessage(ChatMessage message) async {}
 }
 
 void main() {
@@ -33,22 +33,35 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: ChatScreen(chatService: fakeChatService)),
+      MaterialApp(
+        home: ChatScreen(
+          conversationId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerName: 'Bradley Hounkpe',
+          chatService: fakeChatService,
+        ),
+      ),
     );
 
     await tester.pump();
 
-    expect(find.text('Salut ! On se teste en français ?'), findsOneWidget);
-
+    expect(find.text('Hi! Shall we test real-time messaging?'), findsOneWidget);
     expect(
-      find.text('Bien sûr, je vais essayer un message vocal.'),
+      find.text('Oui, je reçois tes messages instantanément.'),
       findsOneWidget,
     );
   });
 
   testWidgets('ChatScreen aligne correctement les messages', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: ChatScreen(chatService: fakeChatService)),
+      MaterialApp(
+        home: ChatScreen(
+          conversationId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          peerName: 'Bradley Hounkpe',
+          chatService: fakeChatService,
+        ),
+      ),
     );
 
     await tester.pump();
@@ -56,7 +69,7 @@ void main() {
     final firstBubble = tester.widget<Align>(
       find
           .ancestor(
-            of: find.text('Salut ! On se teste en français ?'),
+            of: find.text('Hi! Shall we test real-time messaging?'),
             matching: find.byType(Align),
           )
           .first,
@@ -65,13 +78,13 @@ void main() {
     final secondBubble = tester.widget<Align>(
       find
           .ancestor(
-            of: find.text('Bien sûr, je vais essayer un message vocal.'),
+            of: find.text('Oui, je reçois tes messages instantanément.'),
             matching: find.byType(Align),
           )
           .first,
     );
 
     expect(firstBubble.alignment, Alignment.centerLeft);
-    expect(secondBubble.alignment, Alignment.centerLeft);
+    expect(secondBubble.alignment, Alignment.centerRight);
   });
 }

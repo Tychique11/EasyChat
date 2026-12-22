@@ -41,11 +41,23 @@ La coque (`lib/features/shell/app_shell.dart`) affiche toujours **Accueil**, **M
 
 Le fil ne contient aucune conversation : les discussions privées sont uniquement dans l’onglet Messages. Le titre d’une conversation porte le nom de l’autre personne chez chaque participant (comportement Messenger).
 
-Règle avant l’ajout : on peut écrire **un seul message d’introduction**. Tant que la demande n’est pas acceptée, les envois suivants sont bloqués ; après acceptation, la conversation se débloque des deux côtés. Le message d’introduction est stocké dans `friendships/{paire}` et sert de marqueur persistant de cette règle.
-
-Toutes les routes de `AppRoutes` sont branchées dans `lib/app.dart`, dont `/notifications`. Les services sont créés dans `lib/main.dart` et injectés avec `provider` : `ThemeController`, `LanguageController`, `AuthService`, `VoiceService`, `TranslationService`, `FeedService`, `FriendService`, `ChatService`, `CallService`.
+Toutes les routes de `AppRoutes` sont branchées dans `lib/app.dart`, dont `/notifications`. Les services sont créés dans `lib/main.dart` et injectés avec `provider` : `ThemeController`, `LanguageController`, `AuthService`, `VoiceService`, `TranslationService`, `FeedService`, `ChatService`, `CallService`.
 
 La traduction utilise MyMemory (gratuit, sans clé) et retombe sur le texte original si le réseau est indisponible. En mode démo, les écritures restent en mémoire pendant la session.
+
+## Comptes de test (équipe)
+
+Comptes Firebase Auth (mot de passe commun : `123456`) pour tester la messagerie en temps réel :
+
+| Nom | Email |
+|---|---|
+| Tychique AHISSOU | `tychiqueahissou@gmail.com` |
+| Bradley Hounkpe | `princebradley.hounkpe@gmail.com` |
+| Liamidi Ahouansou | `liamidiahouansoumachekourath@gmail.com` |
+| Mirabelle DKP | `mirabelledkp2@gmail.com` |
+| Mouchfiq Atchade | `mouchfiqatchade2@gmail.com` |
+
+Chaque membre se connecte avec son email + `123456`, ouvre **Messages**, choisit un nom et discute. Les profils Firestore `users/{uid}` correspondants ont été créés.
 
 ## Style par plateforme
 
@@ -73,9 +85,8 @@ lib/
   features/
     auth|profile|settings/ Membre 2
     feed/                  Membre 3 (publications uniquement)
-    chat/                  Membre 4 (recherche, amis, 1 message)
-    friends/               Modèle et service d'amitié (intégration)
-    notifications/         Centre de demandes d'ami (intégration)
+    chat/                  Membre 4 (messagerie + traduction)
+    notifications/         Écran notifications
     shell/                 Coque 3 onglets adaptative iOS/Android
     call/                  Membres 4 (UI) et 6 (logique)
   services/

@@ -26,6 +26,14 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        jniLibs {
+            // Android 15+ 16 KB page-size compatibility: keep native .so files
+            // uncompressed and do not extract them into an incompatible location.
+            useLegacyPackaging = false
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

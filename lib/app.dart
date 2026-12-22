@@ -7,7 +7,9 @@ import 'core/mock/sample_data.dart';
 import 'core/routes.dart';
 import 'models/app_user.dart';
 import 'features/auth/auth_service.dart';
+import 'features/auth/language_select_screen.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/profile_setup_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/auth/splash_screen.dart';
 import 'features/call/call_service.dart';
@@ -16,9 +18,7 @@ import 'features/chat/chat_screen.dart';
 import 'features/chat/chat_service.dart';
 import 'features/chat/conversations_screen.dart';
 import 'features/feed/feed_module.dart';
-import 'features/feed/feed_screen.dart';
 import 'features/feed/feed_service.dart';
-import 'features/friends/friend_service.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/profile/language_controller.dart';
 import 'features/profile/profile_screen.dart';
@@ -58,13 +58,22 @@ class EasyChatApp extends StatelessWidget {
       initialRoute: initialRoute,
       routes: <String, WidgetBuilder>{
         AppRoutes.home: (_) => const SplashScreen(),
+        AppRoutes.language: (_) => LanguageSelectScreen(),
         AppRoutes.login: (context) =>
             LoginScreen(authService: maybeRead<AuthService>(context)),
         AppRoutes.register: (context) =>
             RegisterScreen(authService: maybeRead<AuthService>(context)),
+        AppRoutes.profileSetup: (context) {
+          final user = ModalRoute.of(context)?.settings.arguments;
+          return ProfileSetupScreen(
+            user: user is AppUser ? user : null,
+            authService: maybeRead<AuthService>(context),
+          );
+        },
         AppRoutes.feed: (context) => _buildShell(context, 0),
-        AppRoutes.conversations: (context) => _buildShell(context, 1),
-        AppRoutes.notifications: (context) => _buildShell(context, 2),
+        AppRoutes.conversations: (context) => _buildShell(context, 0),
+        AppRoutes.notifications: (context) => _buildShell(context, 1),
+        AppRoutes.settings: (context) => _buildShell(context, 2),
         AppRoutes.postCreate: (context) {
           final viewer = _viewerOf(context);
           return FeedModule.postCreate(
@@ -91,11 +100,6 @@ class EasyChatApp extends StatelessWidget {
           controller: maybeRead<LanguageController>(context),
           authService: maybeRead<AuthService>(context),
         ),
-        AppRoutes.settings: (context) => SettingsScreen(
-          themeController: maybeRead<ThemeController>(context),
-          languageController: maybeRead<LanguageController>(context),
-          authService: maybeRead<AuthService>(context),
-        ),
         ...routes,
       },
       onUnknownRoute: (_) =>
@@ -106,26 +110,15 @@ class EasyChatApp extends StatelessWidget {
   /// Construit la coque à trois onglets avec les trois écrans déjà injectés.
   static Widget _buildShell(BuildContext context, int index) {
     final viewer = _viewerOf(context);
-    final language = maybeRead<LanguageController>(context);
-    final friendService = maybeRead<FriendService>(context);
-    final chatService = maybeRead<ChatService>(context);
 
     return AppShell(
       initialIndex: index,
-      home: FeedModule.feed(
-        viewer: viewer,
-        feedService: maybeRead<FeedService>(context),
-        languageController: _FeedLanguageController(language),
-        onSpeak: (text, lang) => _speak(context, text, lang),
-      ),
-      messages: ConversationsScreen(
-        viewer: viewer,
-        friendService: friendService,
-        chatService: chatService,
-      ),
-      notifications: NotificationsScreen(
-        viewer: viewer,
-        friendService: friendService,
+      messages: ConversationsScreen(viewer: viewer),
+      notifications: NotificationsScreen(viewer: viewer),
+      settings: SettingsScreen(
+        themeController: maybeRead<ThemeController>(context),
+        languageController: maybeRead<LanguageController>(context),
+        authService: maybeRead<AuthService>(context),
       ),
     );
   }
@@ -152,9 +145,7 @@ class EasyChatApp extends StatelessWidget {
       peerName: peerName ?? peer?.name,
       viewer: viewer,
       chatService: maybeRead<ChatService>(context),
-      friendService: maybeRead<FriendService>(context),
       onVoiceInput: () => _voiceInput(context, viewer.preferredLang),
-      onSpeak: (text, lang) => _speak(context, text, lang),
     );
   }
 
@@ -216,37 +207,6 @@ class EasyChatApp extends StatelessWidget {
       return null;
     }
   }
-
-  static Future<void> _speak(
-    BuildContext context,
-    String text,
-    AppLanguage lang,
-  ) async {
-    if (kIsWeb || text.trim().isEmpty) {
-      return;
-    }
-    final voice = maybeRead<VoiceService>(context);
-    if (voice == null) {
-      return;
-    }
-    try {
-      await voice.speak(text, language: lang);
-    } catch (_) {
-      // Synthèse vocale indisponible : le texte reste lisible à l'écran.
-    }
-  }
 }
 
 /// Adapte le contrôleur de profil au contrat attendu par le module feed.
-class _FeedLanguageController implements FeedLanguageController {
-  const _FeedLanguageController(this.controller);
-
-  final LanguageController? controller;
-
-  @override
-  AppLanguage get language => controller?.language ?? AppLanguage.fr;
-
-  @override
-  Future<void> setLanguage(AppLanguage value) =>
-      controller?.setLanguage(value) ?? Future<void>.value();
-}

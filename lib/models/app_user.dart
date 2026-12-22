@@ -3,9 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/enums/app_enums.dart';
 import 'model_helpers.dart';
 
-/// Utilisateur EasyChat (contrat validé par le Membre 1).
-///
-/// Collection Firestore : `users/{uid}`.
+/// Utilisateur EasyChat.
 class AppUser {
   static const collectionName = 'users';
 
@@ -15,6 +13,8 @@ class AppUser {
   final AppLanguage preferredLang;
   final InteractionMode preferredMode;
   final String? photoUrl;
+  final String? gender; // 'male', 'female', 'other'
+  final DateTime? birthDate;
   final DateTime? createdAt;
 
   const AppUser({
@@ -24,6 +24,8 @@ class AppUser {
     this.preferredLang = AppLanguage.fr,
     this.preferredMode = InteractionMode.text,
     this.photoUrl,
+    this.gender,
+    this.birthDate,
     this.createdAt,
   });
 
@@ -34,6 +36,8 @@ class AppUser {
     'preferredLang': preferredLang.code,
     'preferredMode': preferredMode.code,
     'photoUrl': photoUrl,
+    'gender': gender,
+    'birthDate': birthDate == null ? null : Timestamp.fromDate(birthDate!),
     'createdAt': createdAt == null ? null : Timestamp.fromDate(createdAt!),
   };
 
@@ -47,6 +51,8 @@ class AppUser {
         readString(map['preferredMode']),
       ),
       photoUrl: readString(map['photoUrl']),
+      gender: readString(map['gender']),
+      birthDate: readDate(map['birthDate']),
       createdAt: readDate(map['createdAt']),
     );
   }
@@ -62,6 +68,8 @@ class AppUser {
     AppLanguage? preferredLang,
     InteractionMode? preferredMode,
     String? photoUrl,
+    String? gender,
+    DateTime? birthDate,
     DateTime? createdAt,
   }) {
     return AppUser(
@@ -71,6 +79,8 @@ class AppUser {
       preferredLang: preferredLang ?? this.preferredLang,
       preferredMode: preferredMode ?? this.preferredMode,
       photoUrl: photoUrl ?? this.photoUrl,
+      gender: gender ?? this.gender,
+      birthDate: birthDate ?? this.birthDate,
       createdAt: createdAt ?? this.createdAt,
     );
   }

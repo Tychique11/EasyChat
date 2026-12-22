@@ -1,339 +1,205 @@
 import 'package:flutter/material.dart';
 
-import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:easy_chat/core/mock/demo_store.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/core/routes.dart';
-import 'package:easy_chat/features/friends/friend_service.dart';
-import 'package:easy_chat/features/friends/friendship.dart';
 import 'package:easy_chat/features/profile/initials.dart';
 import 'package:easy_chat/models/app_user.dart';
 import 'package:easy_chat/models/chat_message.dart';
-
 import 'chat_service.dart';
 
-/// Liste des conversations 1:1, avec recherche par nom et demande d'amitié.
-///
-/// Le fil d'actualité est un autre écran : ici on ne voit que des personnes et
-/// le dernier message échangé avec chacune, comme dans une messagerie.
+/// Liste des personnes avec qui discuter (recherche par nom).
+/// Accès direct à la discussion, sans demande d'ami.
 class ConversationsScreen extends StatefulWidget {
-  const ConversationsScreen({
-    super.key,
-    this.viewer,
-    this.friendService,
-    this.chatService,
-  });
+  const ConversationsScreen({super.key, this.viewer});
 
   final AppUser? viewer;
-  final FriendService? friendService;
-  final ChatService? chatService;
 
   @override
   State<ConversationsScreen> createState() => _ConversationsScreenState();
 }
 
 class _ConversationsScreenState extends State<ConversationsScreen> {
-  late final FriendService _friends;
-  late final ChatService _chat;
-  final TextEditingController _searchController = TextEditingController();
   String _query = '';
 
   AppUser get currentUser => widget.viewer ?? SampleData.me;
 
-  @override
-  void initState() {
-    super.initState();
-    _friends = widget.friendService ?? FriendService(demo: true);
-    _chat = widget.chatService ?? ChatService(demo: true);
+  List<AppUser> get _directory =>
+      SampleData.users.where((user) => user.id != currentUser.id).toList();
+
+  List<_ConversationEntry> _buildEntries(List<AppUser> directory) {
+    final entries = <_ConversationEntry>[];
+    for (final person in directory) {
+      final pair = ChatService.pairId(currentUser.id, person.id);
+      final messages =
+          DemoStore.messages
+              .where(
+                (message) =>
+                    message.conversationId == pair ||
+                    message.conversationId == person.id,
+              )
+              .toList()
+            ..sort((a, b) {
+              final left =
+                  a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+              final right =
+                  b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+              return right.compareTo(left);
+            });
+      final last = messages.isEmpty ? null : messages.first;
+      entries.add(_ConversationEntry(person: person, lastMessage: last));
+    }
+    entries.sort((a, b) {
+      final aDate =
+          a.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate =
+          b.lastMessage?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
+    });
+    return entries;
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  List<AppUser> get _people {
-    final query = _query.trim().toLowerCase();
-    return SampleData.users
-        .where((user) => user.id != currentUser.id)
-        .where(
-          (user) =>
-              query.isEmpty ||
-              user.name.toLowerCase().contains(query) ||
-              user.email.toLowerCase().contains(query),
-        )
-        .toList();
-  }
-
-  ChatMessage? _lastMessageWith(AppUser peer) {
-    final messages = DemoStore.messages
-        .where(
-          (message) =>
-              message.conversationId == peer.id &&
-              (message.senderId == currentUser.id ||
-                  message.senderId == peer.id),
-        )
-        .toList();
-    return messages.isEmpty ? null : messages.last;
-  }
-
-  Future<void> _openPeer(AppUser peer, FriendshipStatus status) async {
-    if (status == FriendshipStatus.friends) {
-      if (!mounted) return;
-      Navigator.of(context).pushNamed(
-        AppRoutes.chat,
-        arguments: <String, dynamic>{
-          'conversationId': peer.id,
-          'peerId': peer.id,
-          'peerName': peer.name,
-        },
-      );
-      return;
-    }
-
-    if (status == FriendshipStatus.pendingSent) {
-      _notice('Demande déjà envoyée à ${peer.name}.');
-      return;
-    }
-
-    if (status == FriendshipStatus.pendingReceived) {
-      _notice(
-        '${peer.name} vous a envoyé une demande : acceptez-la dans les notifications.',
-      );
-      return;
-    }
-
-    final intro = await _askIntroMessage(peer);
-    if (intro == null || intro.trim().isEmpty || !mounted) {
-      return;
-    }
-
-    try {
-      await _friends.sendRequest(
-        from: currentUser,
-        to: peer,
-        introMessage: intro,
-      );
-      await _chat.sendMessage(
-        ChatMessage(
-          id: '',
-          conversationId: peer.id,
-          senderId: currentUser.id,
-          senderName: currentUser.name,
-          originalText: intro.trim(),
-          originalLang: currentUser.preferredLang,
-          targetLang: peer.preferredLang,
-          createdAt: DateTime.now(),
-        ),
-        intro: true,
-      );
-      if (mounted) {
-        setState(() {});
-        _notice(
-          'Demande envoyée. Un seul message est autorisé avant l’amitié.',
-        );
-      }
-    } on ChatLockedException catch (error) {
-      _notice(error.message);
-    } catch (_) {
-      _notice('Impossible d’envoyer la demande pour le moment.');
-    }
-  }
-
-  Future<String?> _askIntroMessage(AppUser peer) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Écrire à ${peer.name}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Vous pouvez envoyer un seul message avant que ${peer.name} '
-              'n’accepte votre demande d’ami.',
-              style: Theme.of(dialogContext).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Votre message d’introduction…',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Envoyer'),
-          ),
-        ],
-      ),
+  void _openConversation(AppUser person) {
+    final conversationId = ChatService.pairId(currentUser.id, person.id);
+    Navigator.of(context).pushNamed(
+      AppRoutes.chat,
+      arguments: {
+        'conversationId': conversationId,
+        'peerId': person.id,
+        'peerName': person.name,
+      },
     );
-    controller.dispose();
-    return result;
-  }
-
-  void _notice(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final entries = _buildEntries(_directory).where((entry) {
+      if (_query.trim().isEmpty) {
+        return true;
+      }
+      final needle = _query.toLowerCase().trim();
+      return entry.person.name.toLowerCase().contains(needle) ||
+          entry.person.email.toLowerCase().contains(needle);
+    }).toList();
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Messages'),
-        centerTitle: false,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none_rounded),
-            tooltip: 'Notifications',
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.notifications),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Rechercher une personne…',
-                prefixIcon: const Icon(Icons.search_rounded),
-                border: const OutlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        tooltip: 'Effacer',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
-              ),
-              onChanged: (value) => setState(() => _query = value),
-            ),
-          ),
-          Expanded(
-            child: StreamBuilder<List<Friendship>>(
-              stream: _friends.watchFriendships(currentUser.id),
-              builder: (context, snapshot) {
-                final statuses = <String, FriendshipStatus>{
-                  for (final friendship in snapshot.data ?? <Friendship>[])
-                    friendship.peerIdOf(currentUser.id): friendship.statusFor(
-                      currentUser.id,
-                    ),
-                };
-
-                final people = _people;
-                if (people.isEmpty) {
-                  return Center(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              child: Row(
+                children: [
+                  Expanded(
                     child: Text(
-                      _query.isEmpty
-                          ? 'Aucune conversation pour le moment.'
-                          : 'Aucune personne trouvée pour « $_query ».',
+                      'EasyChat',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontFamily: 'Georgia',
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
+                      ),
                     ),
-                  );
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                  itemCount: people.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final peer = people[index];
-                    final status = statuses[peer.id] ?? FriendshipStatus.none;
-                    return _ConversationTile(
-                      user: peer,
-                      viewer: currentUser,
-                      lastMessage: _lastMessageWith(peer),
-                      status: status,
-                      onTap: () => _openPeer(peer, status),
-                    );
-                  },
-                );
-              },
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: SizedBox(
+                height: 42,
+                child: TextField(
+                  onChanged: (value) => setState(() => _query = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Rechercher',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 40),
+                    isDense: true,
+                    filled: true,
+                    fillColor: scheme.surfaceContainerHighest.withValues(
+                      alpha: 0.45,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: entries.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Aucune personne trouvée.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+                      itemCount: entries.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1, indent: 76),
+                      itemBuilder: (context, index) {
+                        final entry = entries[index];
+                        final person = entry.person;
+                        final last = entry.lastMessage;
+                        final subtitle = last == null
+                            ? 'Démarrer une discussion'
+                            : (last.senderId == currentUser.id
+                                  ? 'Vous : ${last.displayText}'
+                                  : last.displayText);
+                        return ListTile(
+                          leading: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundColor: scheme.onPrimaryContainer,
+                            child: Text(initialsFor(person.name)),
+                          ),
+                          title: Text(
+                            person.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: Text(
+                            person.preferredLang.name.toUpperCase(),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onTap: () => _openConversation(person),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ConversationTile extends StatelessWidget {
-  const _ConversationTile({
-    required this.user,
-    required this.viewer,
-    required this.lastMessage,
-    required this.status,
-    required this.onTap,
-  });
+class _ConversationEntry {
+  const _ConversationEntry({required this.person, this.lastMessage});
 
-  final AppUser user;
-  final AppUser viewer;
+  final AppUser person;
   final ChatMessage? lastMessage;
-  final FriendshipStatus status;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final subtitle = switch (status) {
-      FriendshipStatus.friends =>
-        lastMessage?.textFor(viewer.preferredLang) ??
-            'Commencer une conversation',
-      FriendshipStatus.pendingSent => 'Demande envoyée · en attente',
-      FriendshipStatus.pendingReceived => 'Demande reçue · à accepter',
-      FriendshipStatus.none => 'Ajoutez ${user.name} pour discuter',
-    };
-
-    return Card(
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: CircleAvatar(child: Text(initialsFor(user.name))),
-        title: Text(
-          user.name,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Chip(
-              label: Text(status.label, style: const TextStyle(fontSize: 10)),
-              visualDensity: VisualDensity.compact,
-              backgroundColor: status == FriendshipStatus.friends
-                  ? scheme.primaryContainer
-                  : scheme.surfaceContainerHighest,
-            ),
-            Text(
-              user.preferredLang.shortCode,
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

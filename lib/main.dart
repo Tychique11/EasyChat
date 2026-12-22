@@ -7,7 +7,6 @@ import 'features/auth/auth_service.dart';
 import 'features/call/call_service.dart';
 import 'features/chat/chat_service.dart';
 import 'features/feed/feed_service.dart';
-import 'features/friends/friend_service.dart';
 import 'features/profile/language_controller.dart';
 import 'features/settings/theme_controller.dart';
 import 'services/translation/translation_service.dart';
@@ -30,13 +29,8 @@ Future<void> main() async {
     await language.load(profile);
   }
 
-  final friends = FriendService(demo: demo);
   final feed = FeedService(demo: demo, translation: translation);
-  final chat = ChatService(
-    demo: demo,
-    translation: translation,
-    friendService: friends,
-  );
+  final chat = ChatService(demo: demo, translation: translation);
   final call = CallService(
     demo: demo,
     translation: translation,
@@ -54,7 +48,6 @@ Future<void> main() async {
         Provider<VoiceService>.value(value: voice),
         Provider<TranslationService>.value(value: translation),
         Provider<FeedService>.value(value: feed),
-        Provider<FriendService>.value(value: friends),
         Provider<ChatService>.value(value: chat),
         Provider<CallService>.value(value: call),
       ],

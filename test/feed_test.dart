@@ -48,7 +48,7 @@ void main() {
 
     expect(withoutLikes.likeCount, 0);
     expect(withLikes.likeCount, 2);
-    expect(withLikes.likedBy, contains('me'));
+    expect(withLikes.likedBy, contains(SampleData.me.id));
   });
 
   testWidgets('la création de post valide le texte vide', (tester) async {
