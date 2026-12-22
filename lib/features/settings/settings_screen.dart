@@ -5,6 +5,7 @@ import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/profile/language_controller.dart';
+import 'package:easy_chat/features/profile/language_picker.dart';
 import 'package:easy_chat/features/profile/provider_utils.dart';
 import 'package:easy_chat/features/profile/segmented_choice.dart';
 import 'package:easy_chat/features/settings/theme_controller.dart';
@@ -193,21 +194,10 @@ class _SettingsBodyState extends State<_SettingsBody> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          SegmentedChoice<AppLanguage>(
-                            selected: languageController.language,
+                          LanguagePicker(
+                            value: languageController.language,
                             onChanged: languageController.setLanguage,
-                            options: const [
-                              ChoiceOption(
-                                value: AppLanguage.fr,
-                                label: 'Français',
-                                code: 'FR',
-                              ),
-                              ChoiceOption(
-                                value: AppLanguage.en,
-                                label: 'English',
-                                code: 'EN',
-                              ),
-                            ],
+                            label: 'Langue de conversation',
                           ),
                         ],
                       ),
@@ -301,7 +291,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
                     const SizedBox(height: 24),
                     Center(
                       child: Text(
-                        'EasyChat · Français ↔ English',
+                        'EasyChat · 10 langues',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

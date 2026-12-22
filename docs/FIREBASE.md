@@ -29,12 +29,17 @@ Voir le détail dans [CONTRATS.md](CONTRATS.md), section 6.
 
 ## Collections et règles
 
-Collections : `users`, `posts`, `messages`, `calls`.
+Collections : `users`, `posts`, `messages`, `friendships`, `calls`.
 
 Règles déployées (`firestore.rules`) : lecture réservée aux utilisateurs
 connectés ; écriture de `users/{uid}` par son propriétaire, de `posts/{postId}`
 par son auteur (`authorId`), de `messages/{messageId}` par son expéditeur
-(`senderId`) ; `calls/{callId}` accessible aux utilisateurs connectés.
+(`senderId`) ; `friendships/{pairId}` accessible en lecture/écriture aux deux
+`participants` ; `calls/{callId}` accessible aux utilisateurs connectés.
+
+La collection `friendships` utilise une clé stable `uidA|uidB` (ids triés). Le
+champ `introMessage` mémorise le message unique autorisé avant l’amitié. Sa
+présence verrouille les envois suivants jusqu’à ce que `status` passe à `friends`.
 
 Tant que l'auth du Membre 2 n'est pas fusionnée, les écrans des Membres 3/4
 doivent retomber sur `SampleData` (voir `lib/core/mock/sample_data.dart`).

@@ -304,7 +304,7 @@ void main() {
       expect(find.text('Moi'), findsOneWidget);
       expect(find.text('moi@easychat.test'), findsOneWidget);
       expect(find.text('Français'), findsOneWidget);
-      expect(find.text('English'), findsOneWidget);
+      expect(find.text('English'), findsNothing);
       expect(find.text('Langue native'), findsOneWidget);
       expect(controller.language, AppLanguage.fr);
 
@@ -315,8 +315,12 @@ void main() {
       expect(find.text('Texte'), findsNothing);
       expect(find.text('Vocal'), findsNothing);
 
-      await tester.ensureVisible(find.text('English'));
-      await tester.tap(find.text('English'));
+      await tester.ensureVisible(
+        find.byType(DropdownButtonFormField<AppLanguage>),
+      );
+      await tester.tap(find.byType(DropdownButtonFormField<AppLanguage>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
       expect(controller.language, AppLanguage.en);
       expect(controller.mode, InteractionMode.text);

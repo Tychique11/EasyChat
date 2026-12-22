@@ -1,7 +1,8 @@
 # EasyChat
 
-Application de messagerie et de réseau social **FR ↔ EN**, en texte et en vocal.
-Cible : Android et iOS (Flutter 3.44 / Dart 3.12).
+Application de messagerie et de réseau social multilingue, en texte et en vocal.
+**10 langues** : `FR EN ES DE IT PT AR ZH JA KO`. Cible : Android et iOS
+(Flutter 3.44 / Dart 3.12).
 
 ## Démarrage (selon la machine du testeur)
 
@@ -30,11 +31,32 @@ Le projet est configuré pour **Android, iOS et Web**. Lance-le selon ce que tu 
 
 ## Parcours intégré
 
-`Splash → Onboarding → Connexion/Inscription → Fil → Création de post → Conversations → Chat → Appel traduit → Profil → Réglages`
+`Splash → Onboarding → Connexion/Inscription → Coque 3 onglets → Fil / Messages / Notifications → Chat → Appel traduit → Profil → Réglages`
 
-Toutes les routes de `AppRoutes` sont branchées dans `lib/app.dart`. Les services sont créés dans `lib/main.dart` et injectés avec `provider` : `ThemeController`, `LanguageController`, `AuthService`, `VoiceService`, `TranslationService`, `FeedService`, `ChatService`, `CallService`.
+La coque (`lib/features/shell/app_shell.dart`) affiche toujours **Accueil**, **Messages** et **Notifications** en bas d’écran :
+
+- **Accueil** : uniquement le fil de publications, traduit dans la langue de lecture de chaque utilisateur ;
+- **Messages** : recherche par nom, liste des correspondants et demandes d’ami ;
+- **Notifications** : demandes reçues avec les boutons **Accepter / Refuser**.
+
+Le fil ne contient aucune conversation : les discussions privées sont uniquement dans l’onglet Messages. Le titre d’une conversation porte le nom de l’autre personne chez chaque participant (comportement Messenger).
+
+Règle avant l’ajout : on peut écrire **un seul message d’introduction**. Tant que la demande n’est pas acceptée, les envois suivants sont bloqués ; après acceptation, la conversation se débloque des deux côtés. Le message d’introduction est stocké dans `friendships/{paire}` et sert de marqueur persistant de cette règle.
+
+Toutes les routes de `AppRoutes` sont branchées dans `lib/app.dart`, dont `/notifications`. Les services sont créés dans `lib/main.dart` et injectés avec `provider` : `ThemeController`, `LanguageController`, `AuthService`, `VoiceService`, `TranslationService`, `FeedService`, `FriendService`, `ChatService`, `CallService`.
 
 La traduction utilise MyMemory (gratuit, sans clé) et retombe sur le texte original si le réseau est indisponible. En mode démo, les écritures restent en mémoire pendant la session.
+
+## Style par plateforme
+
+- **iOS** : navigation Cupertino translucide effet « liquid glass », icônes
+  `CupertinoIcons` (maison / bulle / cloche) et transitions douces.
+- **Android** : `NavigationBar` Material 3 à contours modernes
+  (`home_outlined`, `chat_bubble_outline`, `notifications_none`).
+
+Le rendu est choisi automatiquement via `defaultTargetPlatform`. Le code iOS est
+écrit mais ne peut pas être compilé/testé depuis Windows : utiliser un Mac avec
+Xcode pour valider l’APK/IPA et le rendu Cupertino.
 
 ## Architecture
 
@@ -49,10 +71,12 @@ lib/
   models/                  AppUser, ChatMessage, SocialPost
   theme/app_theme.dart     Thème visuel unique (clair + sombre)
   features/
-    shell/dev_home.dart    Accueil temporaire pendant l'intégration
     auth|profile|settings/ Membre 2
-    feed/                  Membre 3
-    chat/                  Membre 4
+    feed/                  Membre 3 (publications uniquement)
+    chat/                  Membre 4 (recherche, amis, 1 message)
+    friends/               Modèle et service d'amitié (intégration)
+    notifications/         Centre de demandes d'ami (intégration)
+    shell/                 Coque 3 onglets adaptative iOS/Android
     call/                  Membres 4 (UI) et 6 (logique)
   services/
     voice/                 Membre 5 (STT / TTS / permissions)
@@ -89,6 +113,8 @@ Ne jamais committer directement sur `main` ou `dev` : PR vers `dev` + 1 review.
 - [x] Firebase Auth + Firestore (plan Spark gratuit, Storage non utilisé)
 - [x] Modules des membres 2 à 6 intégrés (auth, profil, feed, chat, appel, vocal, traduction)
 - [x] Routes branchées + mode démo sans Firebase (web/desktop)
+- [x] Coque 3 onglets, recherche par nom, demandes d’ami et règle 1 message
+- [x] 10 langues pour traduction, sélecteurs, STT et TTS
 
 ---
 

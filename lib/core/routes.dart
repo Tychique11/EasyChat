@@ -10,6 +10,7 @@ abstract final class AppRoutes {
   static const postCreate = '/post/create';
 
   static const conversations = '/conversations';
+  static const notifications = '/notifications';
   static const chat = '/chat';
   static const call = '/call';
 }

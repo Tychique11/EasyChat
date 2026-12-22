@@ -12,8 +12,9 @@
 
 ### 0.1 Le projet
 
-- Application Flutter **EasyChat**, messagerie + réseau social **FR ↔ EN**, en
-  texte et en vocal. Cibles : **Android et iOS**. Aucun build APK/IPA pour l'instant.
+- Application Flutter **EasyChat**, messagerie + réseau social en **10 langues**
+  (`FR EN ES DE IT PT AR ZH JA KO`), en texte et en vocal. Cibles : **Android et
+  iOS**. Aucun build APK/IPA à faire par les membres.
 - Flutter **3.44** / Dart **3.12**. Le projet existe déjà dans `D:\EasyChat` et
   compile (`flutter analyze` → 0 erreur, `flutter test` → 1 test OK).
 - Dépôt GitHub public : **https://github.com/Tychique11/EasyChat**
@@ -59,6 +60,9 @@ lib/main.dart
 lib/core/**
 lib/models/**
 lib/theme/**
+lib/features/friends/**
+lib/features/notifications/**
+lib/features/shell/**
 pubspec.yaml
 pubspec.lock
 android/**
@@ -98,12 +102,13 @@ Si tu as besoin d'une modification ailleurs, **écris au Membre 1**, ne la fais 
 `lib/core/enums/app_enums.dart`
 
 ```dart
-enum AppLanguage { fr, en }
+enum AppLanguage { fr, en, es, de, it, pt, ar, zh, ja, ko }
 extension AppLanguageX on AppLanguage {
-  String get code;        // 'fr' | 'en'  → Firestore
-  String get localeCode;  // 'fr_FR' | 'en_US' → STT / TTS
-  String get displayName; // 'Français' | 'English'
-  AppLanguage get other;  // cible par défaut
+  String get code;        // 'fr'...'zh-CN' → Firestore / MyMemory
+  String get localeCode;  // 'fr_FR'...'ko_KR' → STT / TTS
+  String get shortCode;   // 'FR', 'ZH', 'KO' → pastilles UI
+  String get displayName; // libellé dans les sélecteurs
+  AppLanguage get other;  // FR ↔ EN, sinon anglais par défaut
   static AppLanguage fromCode(String? code);
 }
 
@@ -170,8 +175,13 @@ l'auth (Membre 2).
 ```
 home '/' · login '/login' · register '/register' · profile '/profile'
 settings '/settings' · feed '/feed' · postCreate '/post/create'
-conversations '/conversations' · chat '/chat' · call '/call'
+conversations '/conversations' · notifications '/notifications'
+chat '/chat' · call '/call'
 ```
+
+`/feed`, `/conversations` et `/notifications` pointent vers la coque à 3 onglets
+`AppShell` (index 0, 1, 2). Le titre de `/chat` reçoit une `Map`
+`{conversationId, peerId, peerName}` pour afficher le nom de l’autre personne.
 
 **Ne pas modifier `app.dart`** : chaque membre expose un widget public avec un
 constructeur sans paramètre obligatoire, puis envoie au Membre 1 un « message
@@ -183,7 +193,11 @@ Le Membre 1 injecte les routes dans `EasyChatApp(routes: {...})`.
 - Utiliser `Theme.of(context)` / `colorScheme`, jamais de couleurs codées en dur.
 - S'appuyer sur `AppTheme.light` et `AppTheme.dark` (déjà définis).
 - Material 3, cartes arrondies, bulles de conversation, icônes cohérentes.
-- Texte par défaut en français, bascule FR/EN via le contrôleur du Membre 2.
+- Navigation basse obligatoire : **Accueil**, **Messages**, **Notifications**.
+  Sous iOS, utiliser `CupertinoTabBar` translucide effet « liquid glass » ;
+  sous Android, `NavigationBar` Material 3 à icônes contourées.
+- Texte par défaut en français ; tous les sélecteurs utilisent
+  `AppLanguage.values` (10 langues), jamais une liste FR/EN codée en dur.
 - Écrans adaptatifs (mobile étroit + tablette).
 - Pas de `firebase_storage`, pas de build APK/IPA, pas de modification de
   `pubspec.yaml`.
@@ -245,7 +259,61 @@ class CallService {
 }
 ```
 
-### 0.12 Checklist avant PR (identique pour tous)
+### 0.12 Nouvelle règle messagerie / amis (commun)
+
+Le fil est **uniquement** un fil de publications. Les discussions privées sont
+dans l’onglet Messages, avec recherche par nom pour commencer une conversation.
+
+Avant l’ajout comme ami, **un seul message** est autorisé :
+
+1. l’utilisateur cherche une personne, écrit son message d’introduction ;
+2. une demande `friendships/{uidA|uidB}` est créée avec `introMessage` ;
+3. toute tentative d’envoi suivante lève `ChatLockedException` tant que
+   `status != friends` ;
+4. l’autre utilisateur accepte dans **Notifications** ; le titre et les envois
+   se débloquent des deux côtés.
+
+Contrats à utiliser (déjà intégrés par le Membre 1) :
+
+```dart
+// lib/features/friends/friendship.dart
+enum FriendshipStatus { none, pendingSent, pendingReceived, friends }
+class Friendship {
+  static String pairId(String a, String b); // ids triés, séparés par '|'
+  FriendshipStatus statusFor(String viewerId);
+  String peerIdOf(String viewerId);
+  String? introMessage; // marqueur du message unique
+}
+
+// lib/features/friends/friend_service.dart
+class FriendService {
+  Stream<List<Friendship>> watchFriendships(String viewerId);
+  Stream<List<Friendship>> watchIncoming(String viewerId);
+  Future<Friendship?> requestBetween(String viewerId, String peerId);
+  Future<FriendshipStatus> statusBetween(String viewerId, String peerId);
+  Future<Friendship> sendRequest({
+    required AppUser from,
+    required AppUser to,
+    String? introMessage,
+  });
+  Future<Friendship> recordIntroMessage({
+    required String fromId,
+    required String toId,
+    required String message,
+  });
+  Future<void> acceptRequest(Friendship request);
+  Future<void> declineRequest(Friendship request);
+}
+
+// lib/features/chat/chat_service.dart
+Future<void> sendMessage(ChatMessage message, {bool intro = false});
+```
+
+`intro: true` ne doit être utilisé que par l’écran qui crée la demande. Les
+messages sont traduits dans la langue de lecture du viewer, les publications
+dans la langue de lecture/écoute du viewer : les deux sont indépendants.
+
+### 0.13 Checklist avant PR (identique pour tous)
 
 ```bash
 dart format lib test
@@ -291,8 +359,8 @@ choix de la langue et du mode (texte/vocal), réglage clair/sombre, déconnexion
 3. `lib/features/auth/register_screen.dart` → `class RegisterScreen extends StatelessWidget` :
    mêmes champs + nom affiché, puis connexion automatique vers `/feed`.
 4. `lib/features/profile/profile_screen.dart` → `class ProfileScreen extends StatefulWidget` :
-   affiche nom, e-mail, initiales en avatar, sélecteur **Français / English**
-   et **Texte / Vocal**, sauvegarde via `LanguageController`, bouton déconnexion.
+   affiche nom, e-mail, initiales en avatar, sélecteur des **10 langues** via `AppLanguage.values`
+   sauvegarde via `LanguageController`, bouton déconnexion. Le mode Texte / Vocal se choisit dans la conversation, pas sur le profil.
 5. `lib/features/profile/language_controller.dart` → `LanguageController` exactement
    comme dans le bloc 0.11, avec `Provider<LanguageController>` fourni plus haut
    par le Membre 1 (le contrôleur lit/écrit `users/{uid}`).
@@ -320,7 +388,7 @@ quand ton module est fusionné.
 
 ### Objectif
 
-Fil FR↔EN avec publications texte/vocal, traduction affichée, likes, création
+Fil multilingue (10 langues) avec publications texte/vocal, traduction affichée, likes, création
 de post. Fonctionne **d'abord avec `SampleData`**, sans attendre les autres.
 
 ### Étapes à donner à l'assistant IA
@@ -346,8 +414,8 @@ de post. Fonctionne **d'abord avec `SampleData`**, sans attendre les autres.
    - `ListView` de cartes : avatar à initiales, nom, date relative (`intl`),
      bulle **Original** + bulle **Traduction** (via `post.textFor(viewerLang)`),
      bouton ❤︎ avec `likeCount`, bouton ▶ pour `type == voice`.
-   - Bouton FR/EN pour basculer la langue d'affichage (utilise `LanguageController`
-     si disponible via `Provider`, sinon état local).
+   - Sélecteur `AppLanguage.values` pour la langue d'affichage (utilise `LanguageController`
+     si disponible via `Provider`, sinon état local). Le fil contient uniquement des publications, jamais de messages privés.
    - `StreamBuilder` sur `FeedService.watchPosts()`, fallback `SampleData.posts`.
 3. `lib/features/feed/post_create_screen.dart` → `class PostCreateScreen extends StatefulWidget`
    avec `String? initialVoiceTranscript` optionnel :
@@ -382,28 +450,33 @@ les services des Membres 5 et 6.
    - `Stream<List<ChatMessage>> watchMessages(String conversationId)` :
      collection `messages` filtrée par `conversationId`, triée par `createdAt`,
      avec fallback `SampleData.messages` si vide ou erreur.
-   - `Future<void> sendMessage(ChatMessage message)` : doc id généré,
+   - `Future<void> sendMessage(ChatMessage message, {bool intro = false})` : doc id généré,
      `set(message.copyWith(id: ref.id, createdAt: DateTime.now()).toMap())`.
-2. `lib/features/chat/conversations_screen.dart` → `class ConversationsScreen extends StatelessWidget`
-   (`AppUser? viewer` optionnel) : liste issue de `SampleData.users` (sauf `me`),
+     Vérifie la règle du message unique via `FriendService.requestBetween`,
+     sauf si `intro: true` (création de la demande).
+2. `lib/features/chat/conversations_screen.dart` → `class ConversationsScreen extends StatefulWidget`
+   (`AppUser? viewer`, `FriendService?`, `ChatService?`) : recherche par nom/e-mail, liste issue de `SampleData.users` (sauf `me`),
    avatar à initiales, dernière conversation, tap →
    `Navigator.of(context).pushNamed(AppRoutes.chat, arguments: user.id)`.
 3. `lib/features/chat/chat_screen.dart` → `class ChatScreen extends StatefulWidget` :
    - `String conversationId` (défaut `'c1'`), `AppUser? viewer`,
      `Future<String?> Function()? onVoiceInput`,
      `Future<void> Function(String text, AppLanguage lang)? onSpeak`.
-   - `AppBar` avec nom du correspondant + badge de langue (`FR`/`EN`).
+   - `AppBar` avec le nom de l’autre personne (chaque côté voit le nom du pair)
+     + badge de langue (`lang.shortCode`).
    - `StreamBuilder` sur `watchMessages(conversationId)` + fallback mock.
    - Bulles alignées à droite pour `senderId == viewer.id`, à gauche sinon ;
      texte via `message.textFor(viewer.preferredLang)` ;
      petit badge «原文 / traduit» ; bouton ▶ pour `message.isVoice`.
+   - Bandeau d’info : « 1 message avant ajout » si la relation n’est pas `friends`,
+     verrouillage via `ChatLockedException`.
    - Barre de saisie : `TextField`, bouton envoyer, bouton micro qui appelle
      `onVoiceInput` ; si le résultat n'est pas `null`, crée un `ChatMessage`
      avec `type = MessageType.voice` et `originalText = transcription`.
    - Ne jamais afficher de lecteur audio (`audioUrl` reste `null`).
 4. `lib/features/call/ui/call_screen.dart` → `class CallScreen extends StatefulWidget`
    (`VoidCallback? onEndCall`) :
-   - grand avatar à initiales, noms et badges `FR ↔ EN`, chronomètre simple,
+   - grand avatar à initiales, noms et badges des langues des participants, chronomètre simple,
      zone de transcription en direct (texte), boutons micro/coupure/haut-parleur
      et « Raccrocher » qui appelle `onEndCall` puis `Navigator.pop`.
    - **Aucun import** du Membre 6 : l'état arrive plus tard via un callback
@@ -413,9 +486,10 @@ les services des Membres 5 et 6.
 
 ### Message d'intégration à envoyer au Membre 1
 
-Indiquer : `ConversationsScreen`, `ChatScreen({conversationId, viewer, onVoiceInput, onSpeak})`,
-`CallScreen({onEndCall})`, et que `AppRoutes.chat` doit recevoir l'id en
-`arguments` (le lire via `ModalRoute.of(context)?.settings.arguments`).
+Indiquer : `ConversationsScreen({viewer, friendService, chatService})`,
+`ChatScreen({conversationId, viewer, peerId, peerName, friendService, onVoiceInput, onSpeak})`,
+`CallScreen({onEndCall})`, et que `AppRoutes.chat` doit accepter une `Map`
+`{conversationId, peerId, peerName}`.
 
 ---
 
@@ -435,8 +509,8 @@ bloc 0.11. Pas d'upload, pas de Firebase Storage.
    - `requestMicrophonePermission()` → `Permission.microphone.request().isGranted`
      via `permission_handler` ; retourne `false` si refus définitif.
    - `listenAndTranscribe(AppLanguage language)` →
-     `speech_to_text` (`SpeechToText`), locale `language.localeCode`
-     (`fr_FR` / `en_US`), écoute **une seule phrase**, retourne le texte reconnu
+     `speech_to_text` (`SpeechToText`), locale `language.localeCode` (10 langues)
+      (ex. `fr_FR`, `zh_CN`, `ko_KR`), écoute **une seule phrase**, retourne le texte reconnu
      ou `null` si annulé / aucun résultat ; toujours `stop()` en fin.
    - `speak(String text, {required AppLanguage language})` →
      `flutter_tts` (`FlutterTts`), `setLanguage(language.localeCode)`, débit
@@ -447,7 +521,7 @@ bloc 0.11. Pas d'upload, pas de Firebase Storage.
 2. (Optionnel) `lib/services/voice/local_recorder.dart` : enregistrement
    temporaire local via `path_provider` uniquement pour un aperçu, **jamais uploadé**.
 3. `test/voice_test.dart` : tester une fonction pure de mapping de locale
-   (ex. `VoiceService.localeFor(AppLanguage.en) == 'en_US'`) et le comportement
+   (ex. mapping de locale pour plusieurs langues, dont `zh_CN`/`ko_KR`) et le comportement
    « texte vide → pas de TTS » avec `mocktail`.
 
 ### Message d'intégration à envoyer au Membre 1

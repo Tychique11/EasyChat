@@ -19,7 +19,7 @@ class FakeChatService extends Fake implements ChatService {
   }
 
   @override
-  Future<void> sendMessage(ChatMessage message) async {}
+  Future<void> sendMessage(ChatMessage message, {bool intro = false}) async {}
 }
 
 void main() {

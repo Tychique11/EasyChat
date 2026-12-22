@@ -8,11 +8,15 @@
 
 | Enum | Valeurs | Codes Firestore |
 |---|---|---|
-| `AppLanguage` | `fr`, `en` | `'fr'`, `'en'` |
+| `AppLanguage` | `fr`, `en`, `es`, `de`, `it`, `pt`, `ar`, `zh`, `ja`, `ko` | `'fr'`, `'en'`, `'es'`, `'de'`, `'it'`, `'pt'`, `'ar'`, `'zh-CN'`, `'ja'`, `'ko'` |
 | `InteractionMode` | `text`, `voice` | `'text'`, `'voice'` |
 
-Extensions utiles : `lang.code`, `lang.localeCode` (`fr_FR` / `en_US`),
+Extensions utiles : `lang.code` (code MyMemory/Firestore), `lang.localeCode`
+(`fr_FR`, `en_US`, `zh_CN`, `ko_KR`, …), `lang.shortCode` (`FR`, `ZH`, …),
 `lang.displayName`, `lang.other`, `AppLanguageX.fromCode(...)`.
+
+`AppLanguage.values` est la source unique pour tous les sélecteurs : profil,
+réglages, fil, messages, STT et TTS. Aucun sélecteur ne doit être limité à FR/EN.
 
 ## 2. Modèles (`lib/models/`)
 
@@ -60,10 +64,34 @@ Tous ont `fromMap`, `fromFirestore`, `toMap`, `copyWith` et `textFor(viewerLang)
 | `likedBy` | `List<String>` | `[]` |
 | `createdAt` | `DateTime?` | `null` |
 
+### `Friendship` — collection `friendships/{pairId}`
+
+`pairId = pairId(uidA, uidB)` trie les deux ids et les joint avec `|` : la même
+demande est « envoyée » chez l’un et « reçue » chez l’autre.
+
+| Champ | Type | Défaut |
+|---|---|---|
+| `id` | `String` | `pairId(fromId, toId)` |
+| `fromId` | `String` | obligatoire |
+| `toId` | `String` | obligatoire |
+| `participants` | `List<String>` | `[fromId, toId]` (requête Firestore `arrayContains`) |
+| `status` | `FriendshipStatus` (`none`/`pending_sent`/`pending_received`/`friends`) | `none` |
+| `introMessage` | `String?` | `null` — **marqueur du message unique avant amitié** |
+| `createdAt` | `DateTime?` | `null` |
+| `updatedAt` | `DateTime?` | `null` |
+
+`statusFor(viewerId)` traduit le statut du point de vue du viewer ;
+`peerIdOf(viewerId)` renvoie l’autre identifiant.
+
 ## 3. Routes (`lib/core/routes.dart`)
 
 `/` `/login` `/register` `/profile` `/settings` `/feed` `/post/create`
-`/conversations` `/chat` `/call`.
+`/conversations` `/notifications` `/chat` `/call`.
+
+`/feed`, `/conversations` et `/notifications` ouvrent la même coque à 3 onglets
+avec l’index respectif 0, 1 et 2. `/chat` reçoit soit un `String` (id de
+conversation), soit une `Map` `{conversationId, peerId, peerName}` pour afficher
+le nom de l’autre personne dans le titre.
 
 ## 4. Fournitures attendues (à confirmer par leurs auteurs)
 
@@ -93,6 +121,56 @@ Future<void> startTranslatedCall({
 });
 ```
 `CallState` sera définie par le Membre 6 dans `lib/features/call/models/call_state.dart`.
+
+### Amitié et messagerie (intégration)
+
+```dart
+// lib/features/friends/friend_service.dart
+class FriendService {
+  FriendService({FirebaseFirestore? firestore, bool demo = false});
+  Stream<List<Friendship>> watchFriendships(String viewerId);
+  Stream<List<Friendship>> watchIncoming(String viewerId);
+  Future<Friendship?> requestBetween(String viewerId, String peerId);
+  Future<FriendshipStatus> statusBetween(String viewerId, String peerId);
+  Future<Friendship> sendRequest({
+    required AppUser from,
+    required AppUser to,
+    String? introMessage,
+  });
+  Future<Friendship> recordIntroMessage({
+    required String fromId,
+    required String toId,
+    required String message,
+  });
+  Future<void> acceptRequest(Friendship request);
+  Future<void> declineRequest(Friendship request);
+}
+
+// lib/features/chat/chat_service.dart
+Future<void> sendMessage(ChatMessage message, {bool intro = false});
+```
+
+`intro: true` est réservé à l’écran qui crée la demande : il écrit le message
+d’introduction sans déclencher le verrou. Tout autre envoi vérifie
+`requestBetween(...).introMessage` :
+
+- relation absente → `recordIntroMessage(...)` crée la demande et enregistre
+  le message ;
+- `introMessage != null` et statut ≠ `friends` → `ChatLockedException` ;
+- statut `friends` → conversation libre.
+
+### Navigation et UI
+
+`lib/features/shell/app_shell.dart` expose `AppShell({home, messages,
+notifications, initialIndex})`. Les libellés sont **Accueil**, **Messages**,
+**Notifications** ; les icônes sont des `CupertinoIcons` sous iOS (barre
+translucide façon liquid glass) et des `NavigationDestination` Material 3 à
+contours sous Android. Les autres plateformes utilisent le rendu Android.
+
+Le fil (`FeedScreen`) ne contient que des `SocialPost`. Les `ChatMessage`
+n’apparaissent que dans `ConversationsScreen` / `ChatScreen`. Le titre du chat
+est `peerName` (ou le nom résolu depuis `SampleData` en démo), jamais le libellé
+fixe « Discussion ».
 
 ## 5. Règle anti-blocage
 

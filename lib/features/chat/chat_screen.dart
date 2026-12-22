@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/core/routes.dart';
+import 'package:easy_chat/features/friends/friend_service.dart';
+import 'package:easy_chat/features/friends/friendship.dart';
 import 'package:easy_chat/models/app_user.dart';
 import 'package:easy_chat/models/chat_message.dart';
 import 'package:easy_chat/features/chat/chat_service.dart';
@@ -13,6 +15,9 @@ class ChatScreen extends StatefulWidget {
   final Future<String?> Function()? onVoiceInput;
   final Future<void> Function(String text, AppLanguage lang)? onSpeak;
   final ChatService? chatService;
+  final FriendService? friendService;
+  final String? peerId;
+  final String? peerName;
 
   const ChatScreen({
     super.key,
@@ -21,6 +26,9 @@ class ChatScreen extends StatefulWidget {
     this.onVoiceInput,
     this.onSpeak,
     this.chatService,
+    this.friendService,
+    this.peerId,
+    this.peerName,
   });
 
   @override
@@ -41,6 +49,25 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isSending = false;
 
   AppUser get currentUser => widget.viewer ?? SampleData.me;
+
+  /// Le titre porte le nom de l'autre personne chez chaque participant.
+  String get _peerName {
+    final explicit = widget.peerName;
+    if (explicit != null && explicit.trim().isNotEmpty) {
+      return explicit;
+    }
+    for (final user in SampleData.users) {
+      if (user.id == widget.conversationId && user.id != currentUser.id) {
+        return user.name;
+      }
+    }
+    for (final user in SampleData.users) {
+      if (user.id != currentUser.id) {
+        return user.name;
+      }
+    }
+    return 'Discussion';
+  }
 
   @override
   void dispose() {
@@ -74,6 +101,15 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       await _chatService.sendMessage(message);
       _messageController.clear();
+      if (mounted) {
+        setState(() {});
+      }
+    } on ChatLockedException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -122,7 +158,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Discussion'),
+        title: Text(_peerName),
         actions: [
           IconButton(
             icon: const Icon(Icons.call),
@@ -179,9 +215,55 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
+          _buildFriendBanner(),
           _buildMessageInput(),
         ],
       ),
+    );
+  }
+
+  /// Rappel de la règle d'or : un message avant l'amitié, puis plus rien tant
+  /// que la demande n'a pas été acceptée.
+  Widget _buildFriendBanner() {
+    final friends = widget.friendService;
+    final peerId = widget.peerId ?? widget.conversationId;
+    if (friends == null || peerId == currentUser.id) {
+      return const SizedBox.shrink();
+    }
+
+    return FutureBuilder<Friendship?>(
+      future: friends.requestBetween(currentUser.id, peerId),
+      builder: (context, snapshot) {
+        final relation = snapshot.data;
+        if (relation?.statusFor(currentUser.id) == FriendshipStatus.friends) {
+          return const SizedBox.shrink();
+        }
+        final introSent = relation?.introMessage != null;
+        final text = introSent
+            ? 'Message d’introduction envoyé. Ajoutez $_peerName pour '
+                  'continuer la conversation.'
+            : 'Vous pouvez envoyer un seul message à $_peerName avant de '
+                  'l’ajouter comme ami.';
+
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline_rounded, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

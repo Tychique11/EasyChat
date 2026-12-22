@@ -34,12 +34,9 @@ void main() {
 
     expect(find.text(SampleData.posts.first.translatedText!), findsNothing);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SegmentedButton<AppLanguage>),
-        matching: find.text('EN'),
-      ),
-    );
+    await tester.tap(find.byType(DropdownButtonFormField<AppLanguage>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English').last);
     await tester.pumpAndSettle();
 
     expect(find.text(SampleData.posts.first.translatedText!), findsOneWidget);

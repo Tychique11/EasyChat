@@ -18,11 +18,14 @@ import 'features/chat/conversations_screen.dart';
 import 'features/feed/feed_module.dart';
 import 'features/feed/feed_screen.dart';
 import 'features/feed/feed_service.dart';
+import 'features/friends/friend_service.dart';
+import 'features/notifications/notifications_screen.dart';
 import 'features/profile/language_controller.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/provider_utils.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/theme_controller.dart';
+import 'features/shell/app_shell.dart';
 import 'services/voice/voice_service.dart';
 import 'theme/app_theme.dart';
 
@@ -59,16 +62,9 @@ class EasyChatApp extends StatelessWidget {
             LoginScreen(authService: maybeRead<AuthService>(context)),
         AppRoutes.register: (context) =>
             RegisterScreen(authService: maybeRead<AuthService>(context)),
-        AppRoutes.feed: (context) {
-          final viewer = _viewerOf(context);
-          final language = maybeRead<LanguageController>(context);
-          return FeedModule.feed(
-            viewer: viewer,
-            feedService: maybeRead<FeedService>(context),
-            languageController: _FeedLanguageController(language),
-            onSpeak: (text, lang) => _speak(context, text, lang),
-          );
-        },
+        AppRoutes.feed: (context) => _buildShell(context, 0),
+        AppRoutes.conversations: (context) => _buildShell(context, 1),
+        AppRoutes.notifications: (context) => _buildShell(context, 2),
         AppRoutes.postCreate: (context) {
           final viewer = _viewerOf(context);
           return FeedModule.postCreate(
@@ -77,29 +73,15 @@ class EasyChatApp extends StatelessWidget {
             onVoiceInput: () => _voiceInput(context, viewer.preferredLang),
           );
         },
-        AppRoutes.conversations: (context) =>
-            ConversationsScreen(viewer: _viewerOf(context)),
-        AppRoutes.chat: (context) {
-          final viewer = _viewerOf(context);
-          final arguments = ModalRoute.of(context)?.settings.arguments;
-          final conversationId = arguments is String ? arguments : 'c1';
-          return ChatScreen(
-            conversationId: conversationId,
-            viewer: viewer,
-            chatService: maybeRead<ChatService>(context),
-            onVoiceInput: () => _voiceInput(context, viewer.preferredLang),
-            onSpeak: (text, lang) => _speak(context, text, lang),
-          );
-        },
+        AppRoutes.chat: (context) => _buildChat(context),
         AppRoutes.call: (context) {
           final viewer = _viewerOf(context);
           final arguments = ModalRoute.of(context)?.settings.arguments;
           final callId = arguments is String ? arguments : 'c1';
-          final peer = _peerFor(callId, viewer);
           return CallScreen(
             callId: callId,
             viewer: viewer,
-            peer: peer,
+            peer: _peerFor(callId, null, viewer),
             callService: maybeRead<CallService>(context),
             voiceService: maybeRead<VoiceService>(context),
           );
@@ -121,6 +103,61 @@ class EasyChatApp extends StatelessWidget {
     );
   }
 
+  /// Construit la coque à trois onglets avec les trois écrans déjà injectés.
+  static Widget _buildShell(BuildContext context, int index) {
+    final viewer = _viewerOf(context);
+    final language = maybeRead<LanguageController>(context);
+    final friendService = maybeRead<FriendService>(context);
+    final chatService = maybeRead<ChatService>(context);
+
+    return AppShell(
+      initialIndex: index,
+      home: FeedModule.feed(
+        viewer: viewer,
+        feedService: maybeRead<FeedService>(context),
+        languageController: _FeedLanguageController(language),
+        onSpeak: (text, lang) => _speak(context, text, lang),
+      ),
+      messages: ConversationsScreen(
+        viewer: viewer,
+        friendService: friendService,
+        chatService: chatService,
+      ),
+      notifications: NotificationsScreen(
+        viewer: viewer,
+        friendService: friendService,
+      ),
+    );
+  }
+
+  static Widget _buildChat(BuildContext context) {
+    final viewer = _viewerOf(context);
+    final arguments = ModalRoute.of(context)?.settings.arguments;
+    var conversationId = 'c1';
+    String? peerId;
+    String? peerName;
+
+    if (arguments is String) {
+      conversationId = arguments;
+    } else if (arguments is Map) {
+      conversationId = arguments['conversationId']?.toString() ?? 'c1';
+      peerId = arguments['peerId']?.toString();
+      peerName = arguments['peerName']?.toString();
+    }
+
+    final peer = _peerFor(conversationId, peerId, viewer);
+    return ChatScreen(
+      conversationId: conversationId,
+      peerId: peer?.id,
+      peerName: peerName ?? peer?.name,
+      viewer: viewer,
+      chatService: maybeRead<ChatService>(context),
+      friendService: maybeRead<FriendService>(context),
+      onVoiceInput: () => _voiceInput(context, viewer.preferredLang),
+      onSpeak: (text, lang) => _speak(context, text, lang),
+    );
+  }
+
   static ThemeController? _watchThemeController(BuildContext context) {
     try {
       return context.watch<ThemeController>();
@@ -132,13 +169,28 @@ class EasyChatApp extends StatelessWidget {
   static AppUser _viewerOf(BuildContext context) =>
       maybeRead<LanguageController>(context)?.user ?? SampleData.me;
 
-  static AppUser _peerFor(String callId, AppUser viewer) {
+  /// Résout le profil de l'autre participant à partir de l'id de conversation
+  /// (mode démo), d'un id explicite ou, à défaut, du premier autre profil.
+  static AppUser? _peerFor(
+    String conversationId,
+    String? peerId,
+    AppUser viewer,
+  ) {
+    for (final user in SampleData.users) {
+      if (user.id == viewer.id) {
+        continue;
+      }
+      if ((peerId != null && user.id == peerId) ||
+          (peerId == null && user.id == conversationId)) {
+        return user;
+      }
+    }
     for (final user in SampleData.users) {
       if (user.id != viewer.id) {
         return user;
       }
     }
-    return viewer;
+    return null;
   }
 
   /// Le micro n'existe pas sur navigateur/desktop : on renvoie `null` et les

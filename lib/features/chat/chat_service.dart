@@ -3,16 +3,36 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:easy_chat/core/mock/demo_store.dart';
+import 'package:easy_chat/core/mock/sample_data.dart';
+import 'package:easy_chat/features/friends/friend_service.dart';
+import 'package:easy_chat/features/friends/friendship.dart';
 import 'package:easy_chat/models/chat_message.dart';
 import 'package:easy_chat/services/translation/translation_service.dart';
 
+/// Levée quand un message est envoyé alors que la relation n'est pas encore
+/// une amitié et que le message d'introduction a déjà été consommé.
+class ChatLockedException implements Exception {
+  const ChatLockedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Messagerie `messages/{id}` avec traduction automatique et repli local.
 class ChatService {
-  ChatService({this._firestore, this.demo = false, this.translation});
+  ChatService({
+    this._firestore,
+    this.demo = false,
+    this.translation,
+    this.friendService,
+  });
 
   final FirebaseFirestore? _firestore;
   final bool demo;
   final TranslationService? translation;
+  final FriendService? friendService;
 
   FirebaseFirestore get _store => _firestore ?? FirebaseFirestore.instance;
 
@@ -53,7 +73,32 @@ class ChatService {
   }
 
   /// Enregistre un nouveau message et remplit `translatedText` si possible.
-  Future<void> sendMessage(ChatMessage message) async {
+  ///
+  /// Quand [friendService] est fourni et que la conversation correspond à un
+  /// profil connu, un seul message d'introduction est autorisé avant amitié.
+  /// [intro] est utilisé par l'écran qui crée la demande : le message est alors
+  /// écrit en même temps que la relation, sans re-déclencher le verrou.
+  Future<void> sendMessage(ChatMessage message, {bool intro = false}) async {
+    final peerId = _peerIdFor(message.conversationId, message.senderId);
+    if (!intro && friendService != null && peerId != null) {
+      final relation = await friendService!.requestBetween(
+        message.senderId,
+        peerId,
+      );
+      if (relation?.statusFor(message.senderId) != FriendshipStatus.friends) {
+        if (relation?.introMessage != null) {
+          throw const ChatLockedException(
+            'Ajoutez cette personne pour continuer la conversation.',
+          );
+        }
+        await friendService!.recordIntroMessage(
+          fromId: message.senderId,
+          toId: peerId,
+          message: message.originalText,
+        );
+      }
+    }
+
     final translatedText =
         message.translatedText ??
         await translation?.translate(
@@ -79,5 +124,20 @@ class ChatService {
         .collection(ChatMessage.collectionName)
         .doc(newMessage.id)
         .set(newMessage.toMap());
+  }
+
+  /// En mode démo, l'identifiant de conversation est l'identifiant du profil
+  /// de l'autre personne. Les conversations Firestore ont leurs propres ids et
+  /// ne sont donc pas concernées par cette règle d'interface.
+  static String? _peerIdFor(String conversationId, String senderId) {
+    if (conversationId == senderId) {
+      return null;
+    }
+    for (final user in SampleData.users) {
+      if (user.id == conversationId) {
+        return conversationId;
+      }
+    }
+    return null;
   }
 }
