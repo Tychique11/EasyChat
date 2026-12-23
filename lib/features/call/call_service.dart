@@ -74,6 +74,24 @@ class CallService {
     }
   }
 
+  /// Appel entrant en cours (app ouverte). Permet d'afficher l'écran d'appel
+  /// même si la notification FCM n'arrive pas.
+  Stream<CallState?> watchIncomingCall(String userId) {
+    final cleanId = userId.trim();
+    if (demo || cleanId.isEmpty) return const Stream<CallState?>.empty();
+    return _store
+        .collection('calls')
+        .where('receivingUserId', isEqualTo: cleanId)
+        .where('phase', isEqualTo: CallPhase.initiating.code)
+        .limit(1)
+        .snapshots()
+        .map((snapshot) {
+          if (snapshot.docs.isEmpty) return null;
+          final doc = snapshot.docs.first;
+          return CallState.fromMap(doc.data(), callId: doc.id);
+        });
+  }
+
   /// Prépare l'appel : lit le profil des participants et passe en `initiating`.
   ///
   /// Ne passe **jamais** à `active` ici : seule la réponse du destinataire

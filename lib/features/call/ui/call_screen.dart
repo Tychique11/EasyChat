@@ -395,35 +395,33 @@ class _CallScreenState extends State<CallScreen> {
     _callSubscription = null;
     await _cancelSub(callSub);
 
-    await _stopTranscription();
-    await _tones.dispose();
+    try {
+      await _stopTranscription();
+    } catch (_) {}
+    try {
+      await _tones.dispose();
+    } catch (_) {}
     await _stopSpeakingSafely();
 
-    if (decline) {
+    try {
+      await _callService.endCall(widget.callId);
+    } catch (_) {}
+
+    if (_callService.demo) {
       try {
-        await _callService.endCall(widget.callId);
-      } catch (_) {}
-      if (_callService.demo) {
         await _webrtcService.close();
-      } else {
-        try {
-          await _webrtcService.declineCall(callId: widget.callId);
-        } catch (_) {
-          await _webrtcService.close();
-        }
-      }
+      } catch (_) {}
     } else {
       try {
-        await _callService.endCall(widget.callId);
-      } catch (_) {}
-      if (_callService.demo) {
-        await _webrtcService.close();
-      } else {
-        try {
+        if (decline) {
+          await _webrtcService.declineCall(callId: widget.callId);
+        } else {
           await _webrtcService.endCall(callId: widget.callId);
-        } catch (_) {
-          await _webrtcService.close();
         }
+      } catch (_) {
+        try {
+          await _webrtcService.close();
+        } catch (_) {}
       }
     }
 
@@ -440,10 +438,16 @@ class _CallScreenState extends State<CallScreen> {
     final callSub = _callSubscription;
     _callSubscription = null;
     await _cancelSub(callSub);
-    await _stopTranscription();
-    await _tones.dispose();
+    try {
+      await _stopTranscription();
+    } catch (_) {}
+    try {
+      await _tones.dispose();
+    } catch (_) {}
     await _stopSpeakingSafely();
-    await _webrtcService.close();
+    try {
+      await _webrtcService.close();
+    } catch (_) {}
     _popIfPossible();
   }
 

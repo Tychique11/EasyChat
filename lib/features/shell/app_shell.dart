@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/l10n/app_strings.dart';
+import 'package:easy_chat/core/routes.dart';
+import 'package:easy_chat/features/auth/auth_service.dart';
+import 'package:easy_chat/features/call/call_service.dart';
+import 'package:easy_chat/features/profile/provider_utils.dart';
 import 'package:easy_chat/theme/app_theme.dart';
 
 /// Coque principale : Messages, Appels, Paramètres.
@@ -28,11 +34,58 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   late int _index;
   static const _tabCount = 3;
+  StreamSubscription<dynamic>? _incomingCallSub;
+  String? _openedCallId;
+  bool _incomingWatchStarted = false;
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0, _tabCount - 1);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _startIncomingCallWatch();
+  }
+
+  void _startIncomingCallWatch() {
+    if (_incomingWatchStarted) return;
+    final callService = maybeRead<CallService>(context);
+    final auth = maybeRead<AuthService>(context);
+    final userId = auth?.currentUser?.uid;
+    if (callService == null || userId == null || userId.isEmpty) return;
+    _incomingWatchStarted = true;
+    _incomingCallSub = callService.watchIncomingCall(userId).listen((
+      state,
+    ) {
+      if (!mounted || state == null) return;
+      final callId = state.callId;
+      if (callId.isEmpty || callId == _openedCallId) return;
+      _openedCallId = callId;
+      Navigator.of(context)
+          .pushNamed(
+            AppRoutes.call,
+            arguments: <String, dynamic>{
+              'callId': callId,
+              'peerId': state.callingUserId,
+              'peerName': state.callingUserName ?? 'Appel entrant',
+              'isCaller': false,
+            },
+          )
+          .whenComplete(() {
+            if (_openedCallId == callId) _openedCallId = null;
+          });
+    }, onError: (_) {
+      // Index/règles Firestore manquants : l'appel entrant passera par FCM.
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_incomingCallSub?.cancel());
+    super.dispose();
   }
 
   @override
