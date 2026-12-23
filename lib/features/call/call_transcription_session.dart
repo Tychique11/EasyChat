@@ -74,7 +74,9 @@ class CallTranscriptionSession {
         }
       });
 
-      final connected = await live.connect(systemInstruction: systemInstruction);
+      final connected = await live.connect(
+        systemInstruction: systemInstruction,
+      );
       if (!connected) {
         await stop();
         onError?.call('Connexion à la transcription impossible.');

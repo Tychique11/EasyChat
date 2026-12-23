@@ -5,12 +5,40 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isMessage(data) {
+      return data.senderId is string
+        && data.recipientId is string
+        && data.senderId != data.recipientId
+        && data.participantIds is list
+        && data.participantIds.size() == 2
+        && data.participantIds.hasAll([data.senderId, data.recipientId]);
+    }
+
+    function canReadMessage(data) {
+      return signedIn() && request.auth.uid in data.participantIds;
+    }
+
+    function isCallParticipant(data) {
+      return signedIn()
+        && data.callingUserId is string
+        && data.receivingUserId is string
+        && (
+          data.callingUserId == request.auth.uid
+          || data.receivingUserId == request.auth.uid
+        );
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
-      allow write: if signedIn() && request.auth.uid == uid;
+      allow create, update, delete: if signedIn() && request.auth.uid == uid;
 
       match /fcmTokens/{tokenId} {
-        allow read, write: if signedIn() && request.auth.uid == uid;
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 0
+          && request.resource.data.platform is string;
       }
     }
 
@@ -23,35 +51,74 @@ service cloud.firestore {
     }
 
     match /messages/{messageId} {
-      allow read: if signedIn();
+      allow read: if canReadMessage(resource.data);
       allow create: if signedIn()
+        && isMessage(request.resource.data)
         && request.resource.data.senderId == request.auth.uid;
-      allow update, delete: if signedIn()
+      allow update: if canReadMessage(resource.data)
+        && isMessage(request.resource.data)
+        && resource.data.senderId == request.auth.uid
+        && request.resource.data.senderId == resource.data.senderId
+        && request.resource.data.recipientId == resource.data.recipientId
+        && request.resource.data.participantIds == resource.data.participantIds
+        && request.resource.data.conversationId == resource.data.conversationId;
+      allow delete: if canReadMessage(resource.data)
         && resource.data.senderId == request.auth.uid;
+
+      match /audioChunks/{chunkId} {
+        function parentMessage() {
+          return get(/databases/$(database)/documents/messages/$(messageId)).data;
+        }
+
+        function parentMessageAfterWrite() {
+          return getAfter(/databases/$(database)/documents/messages/$(messageId)).data;
+        }
+
+        allow read: if canReadMessage(parentMessage());
+        allow create: if canReadMessage(parentMessageAfterWrite())
+          && parentMessageAfterWrite().senderId == request.auth.uid
+          && request.resource.data.index is int
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() < 900000;
+        allow update, delete: if false;
+      }
     }
 
-
     match /calls/{callId} {
-      allow read: if signedIn();
+      allow read: if isCallParticipant(resource.data);
       allow create: if signedIn()
-        && request.resource.data.callingUserId == request.auth.uid;
-      allow update: if signedIn()
-        && (
-          resource.data.callingUserId == request.auth.uid
-          || resource.data.receivingUserId == request.auth.uid
-        );
-      allow delete: if signedIn()
-        && (
-          resource.data.callingUserId == request.auth.uid
-          || resource.data.receivingUserId == request.auth.uid
-        );
+        && request.resource.data.callingUserId == request.auth.uid
+        && request.resource.data.receivingUserId is string
+        && request.resource.data.receivingUserId != request.auth.uid;
+      allow update: if isCallParticipant(resource.data)
+        && request.resource.data.callingUserId == resource.data.callingUserId
+        && request.resource.data.receivingUserId == resource.data.receivingUserId;
+      allow delete: if false;
 
       match /callerCandidates/{candidateId} {
-        allow read, write: if signedIn();
+        function callData() {
+          return get(/databases/$(database)/documents/calls/$(callId)).data;
+        }
+
+        allow read: if isCallParticipant(callData());
+        allow create: if isCallParticipant(callData())
+          && callData().callingUserId == request.auth.uid
+          && request.resource.data.candidate is string
+          && request.resource.data.candidate.size() > 0;
+        allow update, delete: if false;
       }
 
       match /calleeCandidates/{candidateId} {
-        allow read, write: if signedIn();
+        function callData() {
+          return get(/databases/$(database)/documents/calls/$(callId)).data;
+        }
+
+        allow read: if isCallParticipant(callData());
+        allow create: if isCallParticipant(callData())
+          && callData().receivingUserId == request.auth.uid
+          && request.resource.data.candidate is string
+          && request.resource.data.candidate.size() > 0;
+        allow update, delete: if false;
       }
     }
   }

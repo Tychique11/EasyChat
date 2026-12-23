@@ -34,8 +34,9 @@ class EasyChatHeaderSheet extends StatelessWidget {
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: canvasColor,
-        systemNavigationBarIconBrightness:
-            context.isDarkMode ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: context.isDarkMode
+            ? Brightness.light
+            : Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: headerColor,
@@ -57,9 +58,7 @@ class EasyChatHeaderSheet extends StatelessWidget {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(32),
                   ),
-                  border: Border(
-                    top: BorderSide(color: borderColor, width: 1),
-                  ),
+                  border: Border(top: BorderSide(color: borderColor, width: 1)),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(padding: sheetPadding, child: child),
@@ -197,10 +196,7 @@ class EasyChatHeaderTitle extends StatelessWidget {
             ),
           ),
         ],
-        if (bottom != null) ...[
-          const SizedBox(height: 14),
-          bottom!,
-        ],
+        if (bottom != null) ...[const SizedBox(height: 14), bottom!],
       ],
     );
   }
@@ -273,7 +269,13 @@ class EasyChatAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasPhoto = photoUrl != null && photoUrl!.isNotEmpty;
-    final resolvedFontSize = fontSize ?? (size >= 110 ? 36 : size >= 80 ? 28 : 15);
+    final resolvedFontSize =
+        fontSize ??
+        (size >= 110
+            ? 36
+            : size >= 80
+            ? 28
+            : 15);
 
     return Container(
       width: size,
@@ -331,7 +333,9 @@ class EasyChatPillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = primary ? context.ecPrimary : context.ecSurface;
     final fg = primary ? context.ecOnPrimary : context.ecText;
-    final border = primary ? BorderSide.none : BorderSide(color: context.ecBorder);
+    final border = primary
+        ? BorderSide.none
+        : BorderSide(color: context.ecBorder);
 
     final button = SizedBox(
       width: fullWidth ? double.infinity : null,
@@ -376,8 +380,22 @@ class EasyChatWaveform extends StatelessWidget {
     this.height = 28,
     this.strokeWidth = 3,
     this.bars = const [
-      0.42, 0.72, 0.50, 0.88, 0.60, 0.28, 0.78, 0.96,
-      0.58, 0.30, 0.72, 0.52, 0.84, 0.44, 0.66, 0.28,
+      0.42,
+      0.72,
+      0.50,
+      0.88,
+      0.60,
+      0.28,
+      0.78,
+      0.96,
+      0.58,
+      0.30,
+      0.72,
+      0.52,
+      0.84,
+      0.44,
+      0.66,
+      0.28,
     ],
   });
 

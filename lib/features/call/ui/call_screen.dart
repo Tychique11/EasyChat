@@ -635,8 +635,8 @@ class _CallScreenState extends State<CallScreen> {
                           _CircleCallButton(
                             icon: Icons.call_rounded,
                             label: 'Décrocher',
-                            backgroundColor: AppColors.online,
-                            foregroundColor: Colors.white,
+                            backgroundColor: context.ecPrimary,
+                            foregroundColor: context.ecOnPrimary,
                             bordered: false,
                             onPressed: _startingCall
                                 ? null

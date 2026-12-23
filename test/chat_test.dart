@@ -11,7 +11,10 @@ import 'package:easy_chat/services/voice/voice_note_codec.dart';
 
 class FakeChatService extends Fake implements ChatService {
   @override
-  Stream<List<ChatMessage>> watchMessages(String conversationId) {
+  Stream<List<ChatMessage>> watchMessages(
+    String conversationId, {
+    String? viewerId,
+  }) {
     return Stream.value(
       SampleData.messages
           .where((message) => message.conversationId == conversationId)
@@ -26,6 +29,7 @@ class FakeChatService extends Fake implements ChatService {
   Future<List<ChatMessage>> loadMessagesPage(
     String conversationId, {
     int limit = 30,
+    String? viewerId,
   }) async {
     return SampleData.messages
         .where((message) => message.conversationId == conversationId)

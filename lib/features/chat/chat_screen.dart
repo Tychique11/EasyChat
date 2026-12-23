@@ -219,6 +219,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final older = await _chatService.loadMessagesPage(
         _conversationId,
         limit: 30,
+        viewerId: currentUser.id,
       );
       if (!mounted) return;
 
@@ -284,6 +285,8 @@ class _ChatScreenState extends State<ChatScreen> {
       id: 'pending-${now.microsecondsSinceEpoch}',
       conversationId: _conversationId,
       senderId: currentUser.id,
+      recipientId: _peerId,
+      participantIds: <String>[currentUser.id, _peerId]..sort(),
       senderName: currentUser.name,
       originalText: text,
       originalLang: currentUser.preferredLang,
@@ -307,6 +310,8 @@ class _ChatScreenState extends State<ChatScreen> {
       id: 'pending-${now.microsecondsSinceEpoch}',
       conversationId: _conversationId,
       senderId: currentUser.id,
+      recipientId: _peerId,
+      participantIds: <String>[currentUser.id, _peerId]..sort(),
       senderName: currentUser.name,
       originalText: cleaned,
       originalLang: currentUser.preferredLang,
@@ -470,7 +475,8 @@ class _ChatScreenState extends State<ChatScreen> {
       await _localLimitSub?.cancel();
       _localLimitSub = _localAudioRecorder.maxDurationReached.listen((_) {
         if (!mounted || _localVoiceSession == null) return;
-        if (_localPaused) setState(() => _localPaused = false);
+        // À 2 minutes, l'enregistreur s'est arrêté : on fige le compteur/l'onde.
+        if (!_localPaused && mounted) setState(() => _localPaused = true);
         unawaited(_finishVoiceRecording(sendVoice: true));
       });
 
@@ -1598,7 +1604,10 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Expanded(
             child: StreamBuilder<List<ChatMessage>>(
-              stream: _chatService.watchMessages(_conversationId),
+              stream: _chatService.watchMessages(
+                _conversationId,
+                viewerId: currentUser.id,
+              ),
               builder: (context, snapshot) {
                 final liveMessages = snapshot.data ?? const <ChatMessage>[];
                 final messages = <ChatMessage>[];

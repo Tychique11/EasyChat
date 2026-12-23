@@ -132,8 +132,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final fillWidth =
-                        (constraints.maxWidth * progress).clamp(8.0, constraints.maxWidth);
+                    final fillWidth = (constraints.maxWidth * progress).clamp(
+                      8.0,
+                      constraints.maxWidth,
+                    );
                     return Container(
                       height: 8,
                       decoration: BoxDecoration(

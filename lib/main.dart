@@ -46,6 +46,8 @@ Future<void> main() async {
     translation: translation,
     transcribe: (lang) => voice.listenAndTranscribe(lang),
   );
+  final theme = ThemeController();
+  await theme.load();
   final notifications = PushNotificationService(
     navigatorKey: EasyChatApp.navigatorKey,
   )..callService = call;
@@ -69,9 +71,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<ThemeController>(
-          create: (_) => ThemeController(),
-        ),
+        ChangeNotifierProvider<ThemeController>.value(value: theme),
         ChangeNotifierProvider<LanguageController>.value(value: language),
         Provider<AuthService>.value(value: auth),
         Provider<VoiceService>.value(value: voice),

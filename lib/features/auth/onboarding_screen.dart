@@ -101,9 +101,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           return Column(
                             children: <Widget>[
                               Expanded(
-                                child: Center(
-                                  child: _PageVisual(index: index),
-                                ),
+                                child: Center(child: _PageVisual(index: index)),
                               ),
                               const SizedBox(height: 18),
                               Text(
@@ -269,8 +267,19 @@ class _VoiceIllustration extends StatelessWidget {
                     color: context.ecText,
                     height: 28,
                     bars: const [
-                      0.42, 0.78, 0.50, 0.92, 0.64, 0.28,
-                      0.82, 0.56, 0.96, 0.62, 0.42, 0.72, 0.28,
+                      0.42,
+                      0.78,
+                      0.50,
+                      0.92,
+                      0.64,
+                      0.28,
+                      0.82,
+                      0.56,
+                      0.96,
+                      0.62,
+                      0.42,
+                      0.72,
+                      0.28,
                     ],
                   ),
                 ),

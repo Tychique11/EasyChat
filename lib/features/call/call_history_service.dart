@@ -73,9 +73,7 @@ class CallHistoryService {
 
   Stream<List<CallHistoryEntry>> watchHistory(AppUser viewer) {
     if (demo) {
-      return Stream<List<CallHistoryEntry>>.value(
-        const <CallHistoryEntry>[],
-      );
+      return Stream<List<CallHistoryEntry>>.value(const <CallHistoryEntry>[]);
     }
 
     late StreamController<List<CallHistoryEntry>> controller;
@@ -130,16 +128,14 @@ class CallHistoryService {
     controller = StreamController<List<CallHistoryEntry>>(
       onListen: () {
         listenQuery(
-          _store.collection('calls').where(
-            'callingUserId',
-            isEqualTo: viewer.id,
-          ),
+          _store
+              .collection('calls')
+              .where('callingUserId', isEqualTo: viewer.id),
         );
         listenQuery(
-          _store.collection('calls').where(
-            'receivingUserId',
-            isEqualTo: viewer.id,
-          ),
+          _store
+              .collection('calls')
+              .where('receivingUserId', isEqualTo: viewer.id),
         );
       },
       onCancel: () async {

@@ -398,11 +398,7 @@ class WebRTCCallService {
     if (sdpMid != null && sdpMid is! String) return null;
     if (sdpMLineIndex != null && sdpMLineIndex is! int) return null;
     if (sdpMid == null && sdpMLineIndex == null) return null;
-    return RTCIceCandidate(
-      candidate,
-      sdpMid as String?,
-      sdpMLineIndex as int?,
-    );
+    return RTCIceCandidate(candidate, sdpMid as String?, sdpMLineIndex as int?);
   }
 
   Future<void> _addCandidate(

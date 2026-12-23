@@ -76,9 +76,8 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Photos du module Membre 2 (splash + onboarding).
-  # Dérogation à la règle 0.3 : ajout validé par le Membre 2, à reprendre au
-  # moment de la fusion (aucun autre changement dans ce fichier).
+  # Photo originale du splash (les illustrations d'onboarding sont dessinées
+  # directement en widgets Flutter).
   assets:
     - lib/features/auth/assets/images/
     - assets/branding/

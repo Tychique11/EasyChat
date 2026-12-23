@@ -18,11 +18,7 @@ import 'call_history_service.dart';
 /// Les entrées proviennent de Firestore (`calls/{callId}`) : plus de contacts
 /// fictifs ni de statut alterné `index.isEven`.
 class CallsHistoryScreen extends StatefulWidget {
-  const CallsHistoryScreen({
-    super.key,
-    this.viewer,
-    this.historyService,
-  });
+  const CallsHistoryScreen({super.key, this.viewer, this.historyService});
 
   final AppUser? viewer;
   final CallHistoryService? historyService;
@@ -118,10 +114,7 @@ class _CallsHistoryScreenState extends State<CallsHistoryScreen> {
                     'Impossible de charger les appels.',
                     style: TextStyle(color: context.ecMuted, fontSize: 15),
                   ),
-                  TextButton(
-                    onPressed: _retry,
-                    child: const Text('Réessayer'),
-                  ),
+                  TextButton(onPressed: _retry, child: const Text('Réessayer')),
                 ],
               ),
             );

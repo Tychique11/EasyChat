@@ -46,10 +46,7 @@ class SynthCallTonePlayer implements CallTonePlayer {
     _player = player;
     try {
       await player.setReleaseMode(ReleaseMode.loop);
-      await player.play(
-        BytesSource(wav, mimeType: 'audio/wav'),
-        volume: 0.35,
-      );
+      await player.play(BytesSource(wav, mimeType: 'audio/wav'), volume: 0.35);
     } catch (error) {
       debugPrint('[EasyChat] tonalité indisponible : $error');
       if (identical(_player, player)) {
@@ -175,9 +172,8 @@ class SynthCallTonePlayer implements CallTonePlayer {
     final x2 = value * value;
     return value *
         (1 -
-            x2 / 6 *
-                (1 -
-                    x2 / 20 *
-                        (1 - x2 / 42 * (1 - x2 / 72 * (1 - x2 / 110)))));
+            x2 /
+                6 *
+                (1 - x2 / 20 * (1 - x2 / 42 * (1 - x2 / 72 * (1 - x2 / 110)))));
   }
 }

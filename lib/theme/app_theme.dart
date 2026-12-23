@@ -55,8 +55,7 @@ extension AppPaletteX on BuildContext {
   Color get ecText => isDarkMode ? AppColors.darkText : AppColors.lightText;
   Color get ecMuted => isDarkMode ? AppColors.darkMuted : AppColors.lightMuted;
   Color get ecSoft => isDarkMode ? AppColors.darkSoft : AppColors.lightSoft;
-  Color get ecOnSoft =>
-      isDarkMode ? AppColors.darkText : AppColors.lightOnSoft;
+  Color get ecOnSoft => isDarkMode ? AppColors.darkText : AppColors.lightOnSoft;
   Color get ecPrimary => isDarkMode ? AppColors.darkText : AppColors.primary;
   Color get ecOnPrimary => isDarkMode ? AppColors.darkOnPrimary : Colors.white;
   Color get ecOnboardingBg =>
@@ -165,45 +164,50 @@ class AppTheme {
     );
 
     return base.copyWith(
-      scaffoldBackgroundColor:
-          isDark ? AppColors.darkCanvas : AppColors.lightBackground,
+      scaffoldBackgroundColor: isDark
+          ? AppColors.darkCanvas
+          : AppColors.lightBackground,
       visualDensity: VisualDensity.adaptivePlatformDensity,
       canvasColor: isDark ? AppColors.darkCanvas : AppColors.lightBackground,
       textTheme: base.textTheme.copyWith(
-        headlineMedium: TextStyle(
+        headlineMedium: base.textTheme.headlineMedium?.copyWith(
           fontSize: 28,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
           color: scheme.onSurface,
         ),
-        headlineSmall: TextStyle(
+        headlineSmall: base.textTheme.headlineSmall?.copyWith(
           fontSize: 24,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           color: scheme.onSurface,
         ),
-        titleLarge: TextStyle(
+        titleLarge: base.textTheme.titleLarge?.copyWith(
           fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
           color: scheme.onSurface,
         ),
-        titleMedium: TextStyle(
+        titleMedium: base.textTheme.titleMedium?.copyWith(
           fontSize: 15,
           fontWeight: FontWeight.w700,
           color: scheme.onSurface,
         ),
-        bodyMedium: TextStyle(
+        bodyMedium: base.textTheme.bodyMedium?.copyWith(
           fontSize: 15,
           height: 1.4,
           color: scheme.onSurface,
         ),
-        bodySmall: TextStyle(
+        bodySmall: base.textTheme.bodySmall?.copyWith(
           fontSize: 13,
           height: 1.4,
           color: scheme.onSurfaceVariant,
         ),
-        labelLarge: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        labelLarge: base.textTheme.labelLarge?.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
       ),
       appBarTheme: AppBarTheme(
         centerTitle: false,

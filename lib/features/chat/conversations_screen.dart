@@ -67,7 +67,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   ) {
     if (_lastMessagesStream == null || !listEquals(_lastPairs, pairs)) {
       _lastPairs = List<String>.of(pairs);
-      _lastMessagesStream = service.watchLastMessages(pairs);
+      _lastMessagesStream = service.watchLastMessages(
+        pairs,
+        viewerId: currentUser.id,
+      );
     }
     return _lastMessagesStream!;
   }
@@ -426,22 +429,25 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 }
                 final lastByPair =
                     snapshot.data ?? const <String, ChatMessage>{};
-                final entries = <(AppUser, ChatMessage?)>[
-                  for (final person in visible)
-                    (
-                      person,
-                      lastByPair[ChatService.pairId(
-                        currentUser.id,
-                        person.id,
-                      )],
-                    ),
-                ]..sort((a, b) {
-                  final aDate =
-                      a.$2?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                  final bDate =
-                      b.$2?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                  return bDate.compareTo(aDate);
-                });
+                final entries =
+                    <(AppUser, ChatMessage?)>[
+                      for (final person in visible)
+                        (
+                          person,
+                          lastByPair[ChatService.pairId(
+                            currentUser.id,
+                            person.id,
+                          )],
+                        ),
+                    ]..sort((a, b) {
+                      final aDate =
+                          a.$2?.createdAt ??
+                          DateTime.fromMillisecondsSinceEpoch(0);
+                      final bDate =
+                          b.$2?.createdAt ??
+                          DateTime.fromMillisecondsSinceEpoch(0);
+                      return bDate.compareTo(aDate);
+                    });
 
                 if (entries.isEmpty) {
                   return RefreshIndicator(

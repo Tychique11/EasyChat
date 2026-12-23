@@ -27,6 +27,8 @@ class ChatMessage {
   final String id;
   final String conversationId;
   final String senderId;
+  final String? recipientId;
+  final List<String> participantIds;
   final String senderName;
   final String originalText;
   final String? translatedText;
@@ -44,6 +46,8 @@ class ChatMessage {
     required this.id,
     required this.conversationId,
     required this.senderId,
+    this.recipientId,
+    this.participantIds = const <String>[],
     required this.senderName,
     required this.originalText,
     this.translatedText,
@@ -84,6 +88,8 @@ class ChatMessage {
     'id': id,
     'conversationId': conversationId,
     'senderId': senderId,
+    'recipientId': recipientId,
+    'participantIds': participantIds,
     'senderName': senderName,
     'originalText': originalText,
     'translatedText': translatedText,
@@ -103,6 +109,13 @@ class ChatMessage {
       id: readString(map['id']) ?? id,
       conversationId: readString(map['conversationId']) ?? '',
       senderId: readString(map['senderId']) ?? '',
+      recipientId: readString(map['recipientId']),
+      participantIds: map['participantIds'] is Iterable
+          ? (map['participantIds'] as Iterable)
+                .whereType<String>()
+                .toSet()
+                .toList(growable: false)
+          : const <String>[],
       senderName: readString(map['senderName']) ?? '',
       originalText: readString(map['originalText']) ?? '',
       translatedText: readString(map['translatedText']),
@@ -128,6 +141,8 @@ class ChatMessage {
     String? id,
     String? conversationId,
     String? senderId,
+    String? recipientId,
+    List<String>? participantIds,
     String? senderName,
     String? originalText,
     String? translatedText,
@@ -145,6 +160,8 @@ class ChatMessage {
       id: id ?? this.id,
       conversationId: conversationId ?? this.conversationId,
       senderId: senderId ?? this.senderId,
+      recipientId: recipientId ?? this.recipientId,
+      participantIds: participantIds ?? this.participantIds,
       senderName: senderName ?? this.senderName,
       originalText: originalText ?? this.originalText,
       translatedText: translatedText ?? this.translatedText,

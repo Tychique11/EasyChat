@@ -126,7 +126,10 @@ class CallService {
   /// Passe l'appel en `active` (réponse du destinataire ou simulation démo).
   ///
   /// Retourne l'état actif. En mode démo, l'état local est mis à jour.
-  Future<void> activateCall(String callId, {Map<String, dynamic>? answer}) async {
+  Future<void> activateCall(
+    String callId, {
+    Map<String, dynamic>? answer,
+  }) async {
     final previous = _localState(callId);
     final state = previous.copyWith(
       phase: CallPhase.active,
@@ -142,10 +145,7 @@ class CallService {
         'updatedAt': FieldValue.serverTimestamp(),
       };
       if (answer != null) payload['answer'] = answer;
-      await _store.doc(_path(callId)).set(
-        payload,
-        SetOptions(merge: true),
-      );
+      await _store.doc(_path(callId)).set(payload, SetOptions(merge: true));
     } catch (_) {
       // Mode hors ligne : l'état local reste affiché.
     }

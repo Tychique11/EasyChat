@@ -217,19 +217,28 @@ void main() {
   });
 
   group('Contrôleurs', () {
-    test('ThemeController change de mode et notifie', () {
+    test('ThemeController change et restaure le mode enregistré', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       final controller = ThemeController();
       var notifications = 0;
       controller.addListener(() => notifications++);
 
       expect(controller.mode, ThemeMode.system);
-      controller.setMode(ThemeMode.dark);
+      await controller.setMode(ThemeMode.dark);
       expect(controller.mode, ThemeMode.dark);
       expect(notifications, 1);
-      controller.setMode(ThemeMode.light);
-      expect(controller.mode, ThemeMode.light);
-      expect(notifications, 2);
+      expect(
+        (await SharedPreferences.getInstance()).getString(
+          ThemeController.preferenceKey,
+        ),
+        'dark',
+      );
       controller.dispose();
+
+      final restored = ThemeController();
+      await restored.load();
+      expect(restored.mode, ThemeMode.dark);
+      restored.dispose();
     });
 
     test(

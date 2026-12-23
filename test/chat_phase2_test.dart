@@ -14,7 +14,10 @@ class _ControllableChatService extends Fake implements ChatService {
   final List<Completer<ChatMessage>> sends = <Completer<ChatMessage>>[];
 
   @override
-  Stream<List<ChatMessage>> watchMessages(String conversationId) {
+  Stream<List<ChatMessage>> watchMessages(
+    String conversationId, {
+    String? viewerId,
+  }) {
     return Stream<List<ChatMessage>>.value(
       SampleData.messages
           .where((message) => message.conversationId == conversationId)
@@ -29,6 +32,7 @@ class _ControllableChatService extends Fake implements ChatService {
   Future<List<ChatMessage>> loadMessagesPage(
     String conversationId, {
     int limit = 30,
+    String? viewerId,
   }) async => const <ChatMessage>[];
 
   @override
