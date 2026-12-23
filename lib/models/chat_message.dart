@@ -33,6 +33,10 @@ class ChatMessage {
   final AppLanguage targetLang;
   final MessageType type;
   final String? audioUrl;
+  final int? audioDurationMs;
+  final int? audioSizeBytes;
+  final int? audioChunkCount;
+  final String? audioMimeType;
   final DateTime? createdAt;
 
   const ChatMessage({
@@ -46,6 +50,10 @@ class ChatMessage {
     this.targetLang = AppLanguage.en,
     this.type = MessageType.text,
     this.audioUrl,
+    this.audioDurationMs,
+    this.audioSizeBytes,
+    this.audioChunkCount,
+    this.audioMimeType,
     this.createdAt,
   });
 
@@ -75,6 +83,10 @@ class ChatMessage {
     'targetLang': targetLang.code,
     'type': type.code,
     'audioUrl': audioUrl,
+    'audioDurationMs': audioDurationMs,
+    'audioSizeBytes': audioSizeBytes,
+    'audioChunkCount': audioChunkCount,
+    'audioMimeType': audioMimeType,
     'createdAt': createdAt == null ? null : Timestamp.fromDate(createdAt!),
   };
 
@@ -90,6 +102,10 @@ class ChatMessage {
       targetLang: AppLanguageX.fromCode(readString(map['targetLang'])),
       type: MessageTypeX.fromCode(readString(map['type'])),
       audioUrl: readString(map['audioUrl']),
+      audioDurationMs: (map['audioDurationMs'] as num?)?.toInt(),
+      audioSizeBytes: (map['audioSizeBytes'] as num?)?.toInt(),
+      audioChunkCount: (map['audioChunkCount'] as num?)?.toInt(),
+      audioMimeType: readString(map['audioMimeType']),
       createdAt: readDate(map['createdAt']),
     );
   }
@@ -111,6 +127,10 @@ class ChatMessage {
     AppLanguage? targetLang,
     MessageType? type,
     String? audioUrl,
+    int? audioDurationMs,
+    int? audioSizeBytes,
+    int? audioChunkCount,
+    String? audioMimeType,
     DateTime? createdAt,
   }) {
     return ChatMessage(
@@ -124,6 +144,10 @@ class ChatMessage {
       targetLang: targetLang ?? this.targetLang,
       type: type ?? this.type,
       audioUrl: audioUrl ?? this.audioUrl,
+      audioDurationMs: audioDurationMs ?? this.audioDurationMs,
+      audioSizeBytes: audioSizeBytes ?? this.audioSizeBytes,
+      audioChunkCount: audioChunkCount ?? this.audioChunkCount,
+      audioMimeType: audioMimeType ?? this.audioMimeType,
       createdAt: createdAt ?? this.createdAt,
     );
   }

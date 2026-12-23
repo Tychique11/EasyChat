@@ -8,6 +8,7 @@ import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/features/chat/chat_screen.dart';
 import 'package:easy_chat/features/chat/chat_service.dart';
 import 'package:easy_chat/models/chat_message.dart';
+import 'package:easy_chat/services/voice/voice_note_codec.dart';
 
 class _ControllableChatService extends Fake implements ChatService {
   final List<Completer<ChatMessage>> sends = <Completer<ChatMessage>>[];
@@ -31,7 +32,7 @@ class _ControllableChatService extends Fake implements ChatService {
   }) async => const <ChatMessage>[];
 
   @override
-  Future<ChatMessage> sendMessage(ChatMessage message) {
+  Future<ChatMessage> sendMessage(ChatMessage message, {VoiceNote? voiceNote}) {
     final completer = Completer<ChatMessage>();
     sends.add(completer);
     return completer.future;
@@ -52,40 +53,43 @@ void main() {
     expect(chunks.expand((chunk) => chunk).toSet(), hasLength(65));
   });
 
-  test('mode démo : watchMessages limite à 30 et pagine les précédents', () async {
-    DemoStore.messages.clear();
-    for (var i = 0; i < 35; i++) {
-      DemoStore.messages.add(
-        ChatMessage(
-          id: 'msg-$i',
-          conversationId: 'conv-demo',
-          senderId: 'u1',
-          senderName: 'U1',
-          originalText: 'Message $i',
-          originalLang: SampleData.me.preferredLang,
-          createdAt: DateTime(2026, 1, 1, 0, i),
-        ),
-      );
-    }
+  test(
+    'mode démo : watchMessages limite à 30 et pagine les précédents',
+    () async {
+      DemoStore.messages.clear();
+      for (var i = 0; i < 35; i++) {
+        DemoStore.messages.add(
+          ChatMessage(
+            id: 'msg-$i',
+            conversationId: 'conv-demo',
+            senderId: 'u1',
+            senderName: 'U1',
+            originalText: 'Message $i',
+            originalLang: SampleData.me.preferredLang,
+            createdAt: DateTime(2026, 1, 1, 0, i),
+          ),
+        );
+      }
 
-    final service = ChatService(demo: true);
+      final service = ChatService(demo: true);
 
-    final recent = await service.watchMessages('conv-demo').first;
-    expect(recent, hasLength(30));
-    expect(recent.first.id, 'msg-5');
-    expect(recent.last.id, 'msg-34');
+      final recent = await service.watchMessages('conv-demo').first;
+      expect(recent, hasLength(30));
+      expect(recent.first.id, 'msg-5');
+      expect(recent.last.id, 'msg-34');
 
-    final firstPage = await service.loadMessagesPage('conv-demo');
-    expect(firstPage.map((message) => message.id).toList(), <String>[
-      'msg-0',
-      'msg-1',
-      'msg-2',
-      'msg-3',
-      'msg-4',
-    ]);
+      final firstPage = await service.loadMessagesPage('conv-demo');
+      expect(firstPage.map((message) => message.id).toList(), <String>[
+        'msg-0',
+        'msg-1',
+        'msg-2',
+        'msg-3',
+        'msg-4',
+      ]);
 
-    expect(await service.loadMessagesPage('conv-demo'), isEmpty);
-  });
+      expect(await service.loadMessagesPage('conv-demo'), isEmpty);
+    },
+  );
 
   testWidgets(
     'un message envoyé s’affiche immédiatement puis échoue avec Réessayer',

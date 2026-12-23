@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import '../../models/chat_message.dart';
 import '../../models/social_post.dart';
@@ -13,6 +14,9 @@ abstract final class DemoStore {
   static final List<ChatMessage> messages = List<ChatMessage>.of(
     SampleData.messages,
   );
+
+  /// Audios WAV des notes vocales locales, indexés par identifiant de message.
+  static final Map<String, Uint8List> voiceNotes = <String, Uint8List>{};
 
   static final StreamController<void> _changes =
       StreamController<void>.broadcast();
@@ -32,6 +36,7 @@ abstract final class DemoStore {
     messages
       ..clear()
       ..addAll(SampleData.messages);
+    voiceNotes.clear();
     notify();
   }
 }

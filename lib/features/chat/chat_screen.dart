@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/enums/app_enums.dart';
@@ -12,6 +14,7 @@ import 'package:easy_chat/models/chat_message.dart';
 import 'package:easy_chat/services/translation/translation_service.dart';
 import 'package:easy_chat/services/voice/firebase_live_transcription_service.dart';
 import 'package:easy_chat/services/voice/local_audio_recorder.dart';
+import 'package:easy_chat/services/voice/voice_note_codec.dart';
 import 'package:easy_chat/services/voice/voice_service.dart';
 import 'package:easy_chat/theme/app_theme.dart';
 import 'package:easy_chat/theme/easy_chat_chrome.dart';
@@ -21,9 +24,10 @@ enum _MessageSendStatus { sending, sent, failed }
 
 /// Message local affiché immédiatement avant la confirmation Firestore.
 class _PendingMessage {
-  _PendingMessage({required this.message});
+  _PendingMessage({required this.message, this.voiceNote});
 
   final ChatMessage message;
+  final VoiceNote? voiceNote;
   _MessageSendStatus status = _MessageSendStatus.sending;
   String? sentId;
 }
@@ -40,6 +44,8 @@ class ChatScreen extends StatefulWidget {
   final VoiceService? voiceService;
   final String? peerId;
   final String? peerName;
+  final LocalAudioRecorder? audioRecorder;
+  final FirebaseLiveTranscriptionService? liveTranscription;
 
   const ChatScreen({
     super.key,
@@ -52,6 +58,8 @@ class ChatScreen extends StatefulWidget {
     this.voiceService,
     this.peerId,
     this.peerName,
+    this.audioRecorder,
+    this.liveTranscription,
   });
 
   @override
@@ -79,19 +87,34 @@ class _ChatScreenState extends State<ChatScreen> {
 
   bool _starting = false;
   bool _hasText = false;
-  bool _sendAsVoice = true;
   Offset? _pressOrigin;
-  final LocalAudioRecorder _localAudioRecorder = LocalAudioRecorder();
-  final FirebaseLiveTranscriptionService _liveTranscription =
-      FirebaseLiveTranscriptionService();
+  late final LocalAudioRecorder _localAudioRecorder;
+  late final FirebaseLiveTranscriptionService _liveTranscription;
   StreamSubscription<String>? _liveTranscriptSub;
   StreamSubscription<Object?>? _liveErrorSub;
+  StreamSubscription<Uint8List>? _livePcmSub;
   LocalVoiceRecording? _localVoiceSession;
   StreamSubscription<Duration>? _localDurationSub;
+  StreamSubscription<double>? _localLevelSub;
+  StreamSubscription<void>? _localLimitSub;
   Duration _localElapsed = Duration.zero;
+  List<double> _localLevels = List<double>.filled(34, 0.08);
   bool _localLocked = false;
   bool _localPaused = false;
   bool _cancelGesture = false;
+  bool _finishingLocal = false;
+  bool _liveErrorShown = false;
+  String _lastLiveTranscript = '';
+
+  AudioPlayer? _audioPlayer;
+  StreamSubscription<PlayerState>? _playerStateSub;
+  StreamSubscription<Duration>? _playerPositionSub;
+  StreamSubscription<Duration>? _playerDurationSub;
+  String? _playingMessageId;
+  String? _voiceLoadingId;
+  PlayerState _voicePlayerState = PlayerState.stopped;
+  Duration _playbackPosition = Duration.zero;
+  Duration _playbackDuration = Duration.zero;
 
   bool get _isRecording => _localVoiceSession != null;
 
@@ -137,6 +160,9 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _chatService = widget.chatService ?? ChatService();
     _chatService.resetMessagesPagination(_conversationId);
+    _localAudioRecorder = widget.audioRecorder ?? LocalAudioRecorder();
+    _liveTranscription =
+        widget.liveTranscription ?? FirebaseLiveTranscriptionService();
     _translation = widget.translation;
     _voice = widget.voiceService;
     _controller.addListener(_onTextChanged);
@@ -163,8 +189,15 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _controller.removeListener(_onTextChanged);
     unawaited(_liveTranscriptSub?.cancel());
-    unawaited(_localDurationSub?.cancel());
     unawaited(_liveErrorSub?.cancel());
+    unawaited(_livePcmSub?.cancel());
+    unawaited(_localDurationSub?.cancel());
+    unawaited(_localLevelSub?.cancel());
+    unawaited(_localLimitSub?.cancel());
+    unawaited(_playerStateSub?.cancel());
+    unawaited(_playerPositionSub?.cancel());
+    unawaited(_playerDurationSub?.cancel());
+    unawaited(_audioPlayer?.dispose());
     unawaited(_liveTranscription.dispose());
     unawaited(_localAudioRecorder.dispose());
     _controller.dispose();
@@ -259,12 +292,13 @@ class _ChatScreenState extends State<ChatScreen> {
     await _enqueueSend(message);
   }
 
-  Future<void> _sendVoiceTranscript(
+  Future<bool> _sendVoiceTranscript(
     String text, {
     MessageType type = MessageType.voice,
+    VoiceNote? voiceNote,
   }) async {
     final cleaned = text.trim();
-    if (cleaned.isEmpty) return;
+    if (cleaned.isEmpty) return false;
     final now = DateTime.now();
     final message = ChatMessage(
       id: 'pending-${now.microsecondsSinceEpoch}',
@@ -277,27 +311,32 @@ class _ChatScreenState extends State<ChatScreen> {
       type: type,
       createdAt: now,
     );
-    await _enqueueSend(message);
+    return _enqueueSend(message, voiceNote: voiceNote);
   }
 
-  Future<void> _enqueueSend(ChatMessage message) async {
-    final pending = _PendingMessage(message: message);
+  Future<bool> _enqueueSend(ChatMessage message, {VoiceNote? voiceNote}) async {
+    final pending = _PendingMessage(message: message, voiceNote: voiceNote);
     setState(() => _pendingMessages.add(pending));
     _scrollToBottom();
-    await _deliverPending(pending);
+    return _deliverPending(pending);
   }
 
-  Future<void> _deliverPending(_PendingMessage pending) async {
+  Future<bool> _deliverPending(_PendingMessage pending) async {
     try {
-      final saved = await _chatService.sendMessage(pending.message);
-      if (!mounted) return;
+      final saved = await _chatService.sendMessage(
+        pending.message,
+        voiceNote: pending.voiceNote,
+      );
+      if (!mounted) return false;
       setState(() {
         pending.status = _MessageSendStatus.sent;
         pending.sentId = saved.id;
       });
+      return true;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => pending.status = _MessageSendStatus.failed);
+      return false;
     }
   }
 
@@ -321,14 +360,41 @@ class _ChatScreenState extends State<ChatScreen> {
 
   // --- Enregistrement maintenir / relâcher / verrouiller -------------------
 
+  void _handleLiveTranscript(String text) {
+    if (!mounted) return;
+    final current = _controller.text;
+    final String next;
+    if (current == _lastLiveTranscript) {
+      next = text;
+    } else if (text.startsWith(_lastLiveTranscript)) {
+      // L'utilisateur a modifié le texte pendant la dictée : on conserve ses
+      // corrections et on ajoute seulement les nouveaux mots transcrits.
+      next = current + text.substring(_lastLiveTranscript.length);
+    } else {
+      next = text;
+    }
+    _lastLiveTranscript = text;
+    _controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _reportLiveError() {
+    if (!mounted || _liveErrorShown) return;
+    _liveErrorShown = true;
+    _snack(AppStrings.of(context).transcriptionUnavailable);
+  }
+
   Future<void> _startRecording() async {
-    if (_localVoiceSession != null || _starting) return;
+    if (_localVoiceSession != null || _starting || _finishingLocal) return;
     setState(() => _starting = true);
 
     try {
       final session = await _localAudioRecorder.start();
       if (!mounted) {
-        await session?.recorder.cancel();
+        unawaited(_localAudioRecorder.cancel());
         return;
       }
       if (session == null) {
@@ -340,46 +406,68 @@ class _ChatScreenState extends State<ChatScreen> {
       _localVoiceSession = session;
       _localLocked = false;
       _localPaused = false;
-      _sendAsVoice = true;
+      _cancelGesture = false;
+      _finishingLocal = false;
       _localElapsed = Duration.zero;
+      _lastLiveTranscript = '';
+      _liveErrorShown = false;
+      _localLevels = List<double>.filled(34, 0.08);
 
       await _liveTranscriptSub?.cancel();
-      _liveTranscriptSub = _liveTranscription.transcript.listen((text) {
-        if (!mounted) return;
-        setState(() {
-          _controller.text = text;
-          _controller.selection = TextSelection.collapsed(offset: text.length);
-        });
-      });
+      _liveTranscriptSub = _liveTranscription.transcript.listen(
+        _handleLiveTranscript,
+      );
 
       await _liveErrorSub?.cancel();
       _liveErrorSub = _liveTranscription.errors.listen((error) {
         debugPrint('EasyChat Live transcription error: $error');
+        _reportLiveError();
       });
+      _liveTranscription.resetTranscript();
 
+      // Ouvre la connexion puis transmet le PCM immédiatement : le service
+      // garde en mémoire le début de la phrase tant que la session n'est pas
+      // prête.
+      final connectFuture = _liveTranscription.connect();
+      await _livePcmSub?.cancel();
+      _livePcmSub = session.pcm.listen((chunk) {
+        if (_localPaused) return;
+        unawaited(_liveTranscription.sendPcm(chunk));
+      });
       unawaited(
-        _liveTranscription.connect().then((connected) {
-          if (!connected) {
-            debugPrint('EasyChat Live transcription: session not connected');
-          }
+        connectFuture.then((connected) {
+          if (!connected) _reportLiveError();
         }),
       );
 
-      session.pcm.listen((chunk) {
-        unawaited(_liveTranscription.sendPcm(chunk));
-      });
-
       await _localDurationSub?.cancel();
       _localDurationSub = session.duration.listen((duration) {
-        if (!mounted) return;
+        if (!mounted || _localPaused) return;
         setState(() => _localElapsed = duration);
       });
-      setState(() => _starting = false);
+
+      await _localLevelSub?.cancel();
+      _localLevelSub = session.levels.listen((level) {
+        if (!mounted || _localPaused) return;
+        setState(() {
+          _localLevels = <double>[..._localLevels.skip(1), level];
+        });
+      });
+
+      await _localLimitSub?.cancel();
+      _localLimitSub = _localAudioRecorder.maxDurationReached.listen((_) {
+        if (!mounted || _localVoiceSession == null) return;
+        if (_localPaused) setState(() => _localPaused = false);
+        unawaited(_finishVoiceRecording(sendVoice: true));
+      });
+
+      if (mounted) setState(() => _starting = false);
     } catch (_) {
       if (mounted) {
         setState(() => _starting = false);
         _snack(AppStrings.of(context).micDenied);
       }
+      await _cleanupLocalRecording();
     }
   }
 
@@ -389,7 +477,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _finishRecording({bool cancelled = false}) async {
-    if (_localVoiceSession == null) return;
+    if (_localVoiceSession == null || _finishingLocal) return;
 
     if (cancelled || _cancelGesture) {
       await _cancelLocalRecording();
@@ -398,51 +486,120 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (_localLocked) return;
 
-    await _sendLocalRecording();
+    await _finishVoiceRecording(sendVoice: true);
   }
 
-  Future<void> _sendLocalRecording() async {
+  Future<void> _sendLocalRecording() => _finishVoiceRecording(sendVoice: true);
+
+  Future<void> _sendLocalText() => _finishVoiceRecording(sendVoice: false);
+
+  Future<void> _finishVoiceRecording({required bool sendVoice}) async {
+    final session = _localVoiceSession;
+    if (session == null || _finishingLocal) return;
+    _finishingLocal = true;
+    if (mounted) setState(() {});
+
     final strings = AppStrings.of(context);
-    final sendType = _sendAsVoice ? MessageType.voice : MessageType.text;
-    await _liveTranscription.disconnect();
-    final path = await _localAudioRecorder.stop();
-    final draft = _controller.text.trim();
-    _controller.clear();
-    await _cleanupLocalRecording();
-    if (path == null) {
-      if (mounted) _snack(strings.noSpeechDetected);
-      return;
+    try {
+      // En mode startStream, stop() ne fournit pas de fichier : le PCM déjà
+      // capturé dans [session] sert à créer le WAV.
+      await _localAudioRecorder.stop();
+      // Laisse arriver les derniers mots de la transcription avant de fermer.
+      await _liveTranscription.finish();
+      await _liveTranscription.disconnect();
+
+      final draft = _controller.text.trim();
+      final pcm = session.pcmBytes;
+      final duration = VoiceNoteCodec.durationOfPcm(pcm);
+
+      if (sendVoice && pcm.isEmpty) {
+        if (mounted) _snack(strings.noSpeechDetected);
+        return;
+      }
+      if (!sendVoice && draft.isEmpty) {
+        if (mounted) _snack(strings.noSpeechDetected);
+        return;
+      }
+
+      final voiceNote = sendVoice
+          ? VoiceNote(
+              wavBytes: VoiceNoteCodec.pcmToWav(pcm),
+              duration: duration,
+            )
+          : null;
+      final text = draft.isNotEmpty ? draft : strings.voicePost;
+      final sent = await _sendVoiceTranscript(
+        text,
+        type: sendVoice ? MessageType.voice : MessageType.text,
+        voiceNote: voiceNote,
+      );
+      if (!mounted) return;
+      if (sent) {
+        // Le champ n'est vidé qu'une fois l'envoi confirmé.
+        _controller.clear();
+      } else {
+        _snack(strings.sendFailedRetained);
+      }
+    } catch (_) {
+      if (mounted) _snack(strings.sendFailedRetained);
+    } finally {
+      _finishingLocal = false;
+      await _cleanupLocalRecording();
     }
-    await _sendVoiceTranscript(
-      draft.isNotEmpty ? draft : strings.voicePost,
-      type: sendType,
-    );
   }
 
   Future<void> _cancelLocalRecording() async {
-    await _liveTranscription.disconnect();
-    await _localAudioRecorder.cancel();
-    await _cleanupLocalRecording();
+    if (_finishingLocal) return;
+    _finishingLocal = true;
+    try {
+      await _liveTranscription.disconnect();
+      await _localAudioRecorder.cancel();
+      _controller.clear();
+    } finally {
+      _finishingLocal = false;
+      await _cleanupLocalRecording();
+    }
   }
 
   Future<void> _toggleLocalPause() async {
-    if (_localVoiceSession == null) return;
+    if (_localVoiceSession == null || _finishingLocal) return;
     if (_localPaused) {
       await _localAudioRecorder.resume();
+      if (mounted) setState(() => _localPaused = false);
     } else {
       await _localAudioRecorder.pause();
+      if (mounted) setState(() => _localPaused = true);
     }
-    if (mounted) setState(() => _localPaused = !_localPaused);
   }
 
   Future<void> _cleanupLocalRecording() async {
-    await _localDurationSub?.cancel();
+    final subs = <StreamSubscription<dynamic>?>[
+      _localDurationSub,
+      _localLevelSub,
+      _localLimitSub,
+      _livePcmSub,
+      _liveTranscriptSub,
+      _liveErrorSub,
+    ];
     _localDurationSub = null;
+    _localLevelSub = null;
+    _localLimitSub = null;
+    _livePcmSub = null;
+    _liveTranscriptSub = null;
+    _liveErrorSub = null;
+    for (final sub in subs) {
+      if (sub != null) unawaited(sub.cancel());
+    }
+    await _liveTranscription.disconnect();
     _localVoiceSession = null;
     _localLocked = false;
     _localPaused = false;
     _cancelGesture = false;
+    _finishingLocal = false;
     _localElapsed = Duration.zero;
+    _lastLiveTranscript = '';
+    _liveErrorShown = false;
+    _localLevels = List<double>.filled(34, 0.08);
     if (mounted) setState(() {});
   }
 
@@ -510,6 +667,111 @@ class _ChatScreenState extends State<ChatScreen> {
     await widget.onSpeak!(message.originalText, message.originalLang);
   }
 
+  static bool _hasStoredAudio(ChatMessage message) =>
+      message.isVoice &&
+      (message.audioUrl != null ||
+          message.audioDurationMs != null ||
+          message.audioSizeBytes != null);
+
+  AudioPlayer _ensureAudioPlayer() {
+    final existing = _audioPlayer;
+    if (existing != null) return existing;
+    final player = AudioPlayer();
+    _audioPlayer = player;
+    _playerStateSub = player.onPlayerStateChanged.listen((state) {
+      if (!mounted) return;
+      setState(() {
+        _voicePlayerState = state;
+        if (state == PlayerState.completed || state == PlayerState.stopped) {
+          _playingMessageId = null;
+          _voiceLoadingId = null;
+          _playbackPosition = Duration.zero;
+        }
+      });
+    });
+    _playerPositionSub = player.onPositionChanged.listen((position) {
+      if (!mounted || _playingMessageId == null) return;
+      setState(() => _playbackPosition = position);
+    });
+    _playerDurationSub = player.onDurationChanged.listen((duration) {
+      if (!mounted) return;
+      setState(() => _playbackDuration = duration);
+    });
+    return player;
+  }
+
+  Future<void> _stopPlayback() async {
+    final player = _audioPlayer;
+    if (player != null) {
+      try {
+        await player.stop();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _playingMessageId = null;
+      _voiceLoadingId = null;
+      _voicePlayerState = PlayerState.stopped;
+      _playbackPosition = Duration.zero;
+    });
+  }
+
+  Future<void> _toggleVoicePlayback(ChatMessage message) async {
+    if (!_hasStoredAudio(message)) {
+      // Ancien message vocal sans fichier stocké : lecture de la transcription.
+      await _handleSpeak(message);
+      return;
+    }
+
+    if (_playingMessageId == message.id) {
+      final player = _audioPlayer;
+      if (player == null) return;
+      if (_voicePlayerState == PlayerState.playing) {
+        await player.pause();
+      } else {
+        await player.resume();
+      }
+      return;
+    }
+
+    await _stopPlayback();
+    if (!mounted) return;
+    setState(() {
+      _playingMessageId = message.id;
+      _voiceLoadingId = message.id;
+      _playbackPosition = Duration.zero;
+      _playbackDuration = Duration(milliseconds: message.audioDurationMs ?? 0);
+      _voicePlayerState = PlayerState.stopped;
+    });
+
+    try {
+      final bytes = await _chatService.loadVoiceNote(message);
+      if (!mounted || _playingMessageId != message.id) return;
+      if (bytes == null || bytes.isEmpty) {
+        throw StateError('Audio introuvable');
+      }
+      final player = _ensureAudioPlayer();
+      if (!mounted || _playingMessageId != message.id) return;
+      setState(() => _voiceLoadingId = null);
+      await player.play(BytesSource(bytes));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _playingMessageId = null;
+        _voiceLoadingId = null;
+        _voicePlayerState = PlayerState.stopped;
+      });
+      _snack(AppStrings.of(context).audioPlaybackFailed);
+    }
+  }
+
+  String _formatDuration(Duration duration) {
+    final seconds = duration.inMilliseconds <= 0
+        ? 0
+        : (duration.inMilliseconds / 1000).ceil();
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
   Widget _buildMessageBubble(
     BuildContext context,
     ChatMessage message,
@@ -523,6 +785,17 @@ class _ChatScreenState extends State<ChatScreen> {
     final translated = _translationCache[key];
     final showTranscript = _expandedTranscripts.contains(message.id);
     final isVoice = message.type == MessageType.voice;
+    final isCurrentAudio = _playingMessageId == message.id;
+    final isPlaying =
+        isCurrentAudio && _voicePlayerState == PlayerState.playing;
+    final isLoadingAudio = _voiceLoadingId == message.id;
+    final audioDuration = isCurrentAudio && _playbackDuration > Duration.zero
+        ? _playbackDuration
+        : Duration(milliseconds: message.audioDurationMs ?? 0);
+    final progress = isCurrentAudio && audioDuration.inMilliseconds > 0
+        ? (_playbackPosition.inMilliseconds / audioDuration.inMilliseconds)
+              .clamp(0.0, 1.0)
+        : 0.0;
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
@@ -545,21 +818,38 @@ class _ChatScreenState extends State<ChatScreen> {
               if (isVoice) ...[
                 Row(
                   children: [
-                    Material(
-                      color: isMine ? context.ecOnPrimary : context.ecPrimary,
-                      shape: const CircleBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => unawaited(_handleSpeak(message)),
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Icon(
-                            Icons.play_arrow_rounded,
-                            size: 24,
-                            color: isMine
-                                ? context.ecPrimary
-                                : context.ecOnPrimary,
+                    Tooltip(
+                      message: isPlaying
+                          ? strings.playbackPause
+                          : strings.playbackPlay,
+                      child: Material(
+                        color: isMine ? context.ecOnPrimary : context.ecPrimary,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => unawaited(_toggleVoicePlayback(message)),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: isLoadingAudio
+                                ? Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: isMine
+                                          ? context.ecPrimary
+                                          : context.ecOnPrimary,
+                                    ),
+                                  )
+                                : Icon(
+                                    isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 24,
+                                    color: isMine
+                                        ? context.ecPrimary
+                                        : context.ecOnPrimary,
+                                  ),
                           ),
                         ),
                       ),
@@ -575,11 +865,25 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '0:14',
+                      _formatDuration(audioDuration),
                       style: TextStyle(fontSize: 12, color: fgColor),
                     ),
                   ],
                 ),
+                if (isCurrentAudio) ...[
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 3,
+                      backgroundColor: isMine
+                          ? fgColor.withValues(alpha: 0.2)
+                          : context.ecSoft,
+                      color: isMine ? context.ecOnPrimary : context.ecPrimary,
+                    ),
+                  ),
+                ],
                 if (showTranscript) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -669,11 +973,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ] else ...[
                 Text(
                   message.originalText,
-                  style: TextStyle(
-                    color: fgColor,
-                    fontSize: 15,
-                    height: 1.4,
-                  ),
+                  style: TextStyle(color: fgColor, fontSize: 15, height: 1.4),
                 ),
                 if (showTranslation) ...[
                   const SizedBox(height: 8),
@@ -858,120 +1158,200 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  /// Panneau vocal intégré dans la feuille (fidèle aux maquettes HTML Vocal).
+  /// Panneau vocal : en haut le texte transcrit modifiable et son envoi en
+  /// texte ; en bas l'onde réelle, la durée et l'envoi en vocal ; dessous
+  /// seulement Pause/Lecture et Annuler.
   Widget _buildRecordingPanel(AppStrings strings) {
     final seconds = _localElapsed.inSeconds;
     final clock =
         '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+    final pauseLabel = _localPaused
+        ? strings.playbackPlay
+        : strings.playbackPause;
+    final busy = _finishingLocal;
+
+    Widget actionButton({
+      required String tooltip,
+      required VoidCallback? onPressed,
+      required Widget child,
+      bool primary = true,
+      double width = 52,
+    }) {
+      final background = primary ? context.ecPrimary : context.ecSoft;
+      final iconColor = primary ? context.ecOnPrimary : context.ecPrimary;
+      return Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          label: tooltip,
+          child: Material(
+            color: onPressed == null
+                ? background.withValues(alpha: 0.5)
+                : background,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: primary
+                  ? BorderSide.none
+                  : BorderSide(color: context.ecBorder),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: SizedBox(
+                width: width,
+                height: 48,
+                child: IconTheme(
+                  data: IconThemeData(color: iconColor),
+                  child: Center(child: child),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             EasyChatCard(
-              padding: const EdgeInsets.all(16),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 72),
-                child: Text(
-                  _controller.text.isEmpty
-                      ? (_localLocked
-                            ? strings.recordingLocked
-                            : strings.holdToRecord)
-                      : _controller.text,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.4,
-                    color: _controller.text.isEmpty
-                        ? context.ecMuted
-                        : context.ecText,
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _controller,
+                          enabled: !busy,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.newline,
+                          style: TextStyle(
+                            fontSize: 15,
+                            height: 1.4,
+                            color: context.ecText,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                            ),
+                            border: InputBorder.none,
+                            hintText: _localLocked
+                                ? strings.recordingLocked
+                                : strings.transcribing,
+                            hintStyle: TextStyle(
+                              fontSize: 15,
+                              color: context.ecMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      actionButton(
+                        tooltip: strings.sendAsText,
+                        onPressed: busy || !_hasText
+                            ? null
+                            : () => unawaited(_sendLocalText()),
+                        primary: false,
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.mail_outline_rounded, size: 19),
+                            SizedBox(width: 2),
+                            Icon(Icons.chat_bubble_outline_rounded, size: 14),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: EasyChatWaveform(
+                          color: context.ecPrimary,
+                          height: 30,
+                          bars: _localLevels,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        clock,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: context.ecText,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      actionButton(
+                        tooltip: strings.sendAsVoice,
+                        width: 62,
+                        onPressed: busy
+                            ? null
+                            : () => unawaited(_sendLocalRecording()),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.mic_none_rounded, size: 20),
+                            SizedBox(width: 2),
+                            Icon(Icons.send_rounded, size: 16),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Text(
-                  clock,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: context.ecText,
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
-                  child: EasyChatWaveform(
-                    color: context.ecPrimary,
-                    height: 28,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                SizedBox(
-                  width: 110,
-                  child: EasyChatPillButton(
-                    label: strings.cancel,
-                    primary: false,
-                    onPressed: () =>
-                        unawaited(_finishRecording(cancelled: true)),
-                  ),
-                ),
-                Material(
-                  color: context.ecSurface,
-                  shape: CircleBorder(
-                    side: BorderSide(color: context.ecBorder),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => unawaited(_toggleLocalPause()),
-                    child: SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: Icon(
-                        _localPaused
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded,
-                        size: 24,
-                        color: context.ecText,
+                  child: Tooltip(
+                    message: pauseLabel,
+                    child: Semantics(
+                      button: true,
+                      label: pauseLabel,
+                      child: EasyChatPillButton(
+                        label: pauseLabel,
+                        primary: false,
+                        height: 46,
+                        onPressed: busy
+                            ? null
+                            : () => unawaited(_toggleLocalPause()),
                       ),
                     ),
                   ),
                 ),
-                SizedBox(
-                  width: 110,
-                  child: EasyChatPillButton(
-                    label: strings.sendRecording,
-                    primary: true,
-                    onPressed: () => unawaited(_sendLocalRecording()),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: EasyChatPillButton(
-                    label: 'En vocal',
-                    primary: _sendAsVoice,
-                    onPressed: () => setState(() => _sendAsVoice = true),
-                  ),
-                ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: EasyChatPillButton(
-                    label: 'En texte',
-                    primary: !_sendAsVoice,
-                    onPressed: () => setState(() => _sendAsVoice = false),
+                  child: Tooltip(
+                    message: strings.cancel,
+                    child: Semantics(
+                      button: true,
+                      label: strings.cancel,
+                      child: EasyChatPillButton(
+                        label: strings.cancel,
+                        primary: false,
+                        height: 46,
+                        onPressed: busy
+                            ? null
+                            : () =>
+                                  unawaited(_finishRecording(cancelled: true)),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -1015,29 +1395,35 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(20),
-                    borderSide: BorderSide(color: context.ecPrimary, width: 1.5),
+                    borderSide: BorderSide(
+                      color: context.ecPrimary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 10),
             if (_hasText)
-              Semantics(
-                button: true,
-                label: strings.send,
-                child: Material(
-                  color: context.ecPrimary,
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => unawaited(_sendMessage()),
-                    child: SizedBox(
-                      width: 52,
-                      height: 52,
-                      child: Icon(
-                        Icons.send_rounded,
-                        size: 22,
-                        color: context.ecOnPrimary,
+              Tooltip(
+                message: strings.send,
+                child: Semantics(
+                  button: true,
+                  label: strings.send,
+                  child: Material(
+                    color: context.ecPrimary,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => unawaited(_sendMessage()),
+                      child: SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: Icon(
+                          Icons.send_rounded,
+                          size: 22,
+                          color: context.ecOnPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -1143,14 +1529,16 @@ class _ChatScreenState extends State<ChatScreen> {
                 final confirmedIds = liveMessages
                     .map((message) => message.id)
                     .toSet();
-                final pendingVisible = _pendingMessages.where((pending) {
-                  if (pending.status == _MessageSendStatus.sent &&
-                      pending.sentId != null &&
-                      confirmedIds.contains(pending.sentId)) {
-                    return false;
-                  }
-                  return true;
-                }).toList(growable: false);
+                final pendingVisible = _pendingMessages
+                    .where((pending) {
+                      if (pending.status == _MessageSendStatus.sent &&
+                          pending.sentId != null &&
+                          confirmedIds.contains(pending.sentId)) {
+                        return false;
+                      }
+                      return true;
+                    })
+                    .toList(growable: false);
 
                 _handleNewestMessage(
                   messages.isEmpty ? null : messages.last.id,

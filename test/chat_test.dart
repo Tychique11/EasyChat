@@ -7,6 +7,7 @@ import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/features/chat/chat_screen.dart';
 import 'package:easy_chat/features/chat/chat_service.dart';
 import 'package:easy_chat/models/chat_message.dart';
+import 'package:easy_chat/services/voice/voice_note_codec.dart';
 
 class FakeChatService extends Fake implements ChatService {
   @override
@@ -33,7 +34,10 @@ class FakeChatService extends Fake implements ChatService {
   }
 
   @override
-  Future<ChatMessage> sendMessage(ChatMessage message) async => message;
+  Future<ChatMessage> sendMessage(
+    ChatMessage message, {
+    VoiceNote? voiceNote,
+  }) async => message;
 }
 
 void main() {

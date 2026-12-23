@@ -97,6 +97,13 @@ class AppStrings {
   String get recordingLocked => _t('recordingLocked');
   String get cancelRecording => _t('cancelRecording');
   String get sendRecording => _t('sendRecording');
+  String get sendAsText => _t('sendAsText');
+  String get sendAsVoice => _t('sendAsVoice');
+  String get playbackPlay => _t('playbackPlay');
+  String get playbackPause => _t('playbackPause');
+  String get transcriptionUnavailable => _t('transcriptionUnavailable');
+  String get audioPlaybackFailed => _t('audioPlaybackFailed');
+  String get sendFailedRetained => _t('sendFailedRetained');
   String get micUnavailable => _t('micUnavailable');
   String get micDenied => _t('micDenied');
   String get personalInfo => _t('personalInfo');
@@ -2165,6 +2172,90 @@ class AppStrings {
       "自动",
       "自動",
       "자동",
+    ],
+    'sendAsText': [
+      "Envoyer le texte",
+      "Send text",
+      "Enviar texto",
+      "Text senden",
+      "Invia testo",
+      "Enviar texto",
+      "إرسال النص",
+      "发送文本",
+      "テキストを送信",
+      "텍스트 보내기",
+    ],
+    'sendAsVoice': [
+      "Envoyer le vocal",
+      "Send voice note",
+      "Enviar nota de voz",
+      "Sprachnachricht senden",
+      "Invia vocale",
+      "Enviar áudio",
+      "إرسال الرسالة الصوتية",
+      "发送语音",
+      "ボイスメッセージを送信",
+      "음성 보내기",
+    ],
+    'playbackPlay': [
+      "Lecture",
+      "Play",
+      "Reproducir",
+      "Abspielen",
+      "Riproduci",
+      "Reproduzir",
+      "تشغيل",
+      "播放",
+      "再生",
+      "재생",
+    ],
+    'playbackPause': [
+      "Pause",
+      "Pause",
+      "Pausa",
+      "Pause",
+      "Pausa",
+      "Pausar",
+      "إيقاف مؤقت",
+      "暂停",
+      "一時停止",
+      "일시정지",
+    ],
+    'transcriptionUnavailable': [
+      "Transcription indisponible. La note vocale sera enregistrée sans texte.",
+      "Transcription unavailable. The voice note will be recorded without text.",
+      "Transcripción no disponible. La nota de voz se grabará sin texto.",
+      "Transkription nicht verfügbar. Die Sprachnachricht wird ohne Text aufgenommen.",
+      "Trascrizione non disponibile. La nota vocale verrà registrata senza testo.",
+      "Transcrição indisponível. A nota de voz será gravada sem texto.",
+      "التفريغ النصي غير متاح. سيتم تسجيل الرسالة الصوتية بدون نص.",
+      "转写不可用。语音消息将在没有文本的情况下录制。",
+      "文字起こしを利用できません。音声メモはテキストなしで録音されます。",
+      "전사할 수 없습니다. 음성 메시지는 텍스트 없이 녹음됩니다.",
+    ],
+    'audioPlaybackFailed': [
+      "Impossible de lire la note vocale.",
+      "Unable to play the voice note.",
+      "No se pudo reproducir la nota de voz.",
+      "Sprachnachricht kann nicht abgespielt werden.",
+      "Impossibile riprodurre la nota vocale.",
+      "Não foi possível reproduzir a nota de voz.",
+      "تعذر تشغيل الرسالة الصوتية.",
+      "无法播放语音消息。",
+      "ボイスメッセージを再生できません。",
+      "음성 메시지를 재생할 수 없습니다.",
+    ],
+    'sendFailedRetained': [
+      "Échec de l’envoi. Le texte est conservé.",
+      "Sending failed. Your text was kept.",
+      "Error al enviar. El texto se conserva.",
+      "Senden fehlgeschlagen. Der Text bleibt erhalten.",
+      "Invio non riuscito. Il testo è stato conservato.",
+      "Falha no envio. O texto foi mantido.",
+      "فشل الإرسال. تم الاحتفاظ بالنص.",
+      "发送失败。文本已保留。",
+      "送信に失敗しました。テキストは保持されています。",
+      "전송에 실패했습니다. 텍스트가 유지됩니다.",
     ],
     'networkError': [
       "Connexion indisponible.",

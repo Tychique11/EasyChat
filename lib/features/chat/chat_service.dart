@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -8,7 +9,10 @@ import 'package:easy_chat/core/mock/demo_store.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/models/app_user.dart';
 import 'package:easy_chat/models/chat_message.dart';
+import 'package:easy_chat/models/model_helpers.dart';
 import 'package:easy_chat/services/translation/translation_service.dart';
+import 'package:easy_chat/services/voice/voice_note_cache.dart';
+import 'package:easy_chat/services/voice/voice_note_codec.dart';
 
 /// Messagerie `messages/{id}` avec traduction automatique et repli local.
 class ChatService {
@@ -95,10 +99,11 @@ class ChatService {
       _messageCursors[conversationId] = snapshot.docs.last;
     }
 
-    final messages = snapshot.docs
-        .map((doc) => ChatMessage.fromMap(doc.data(), id: doc.id))
-        .toList()
-      ..sort(_compareAscending);
+    final messages =
+        snapshot.docs
+            .map((doc) => ChatMessage.fromMap(doc.data(), id: doc.id))
+            .toList()
+          ..sort(_compareAscending);
     return messages;
   }
 
@@ -123,8 +128,9 @@ class ChatService {
           // Les messages suivant la fenêtre des 30 plus récents sont les
           // « précédents » à charger à la demande.
           if (!_demoPageOffsets.containsKey(conversationId)) {
-            _demoPageOffsets[conversationId] =
-                all.length > 30 ? 30 : all.length;
+            _demoPageOffsets[conversationId] = all.length > 30
+                ? 30
+                : all.length;
           }
           return visible;
         }
@@ -168,9 +174,7 @@ class ChatService {
   ) {
     final allowed = conversationIds.toSet();
     if (allowed.isEmpty) {
-      return Stream<Map<String, ChatMessage>>.value(
-        <String, ChatMessage>{},
-      );
+      return Stream<Map<String, ChatMessage>>.value(<String, ChatMessage>{});
     }
 
     Map<String, ChatMessage> lastOf(Iterable<ChatMessage> messages) {
@@ -265,22 +269,24 @@ class ChatService {
     if (demo) {
       return Stream<List<AppUser>>.value(SampleData.users);
     }
-    return _store
-        .collection(AppUser.collectionName)
-        .snapshots()
-        .map((snapshot) {
-          final users = snapshot.docs.map(AppUser.fromFirestore).toList()
-            ..sort(
-              (a, b) =>
-                  a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-            );
-          return users;
-        });
+    return _store.collection(AppUser.collectionName).snapshots().map((
+      snapshot,
+    ) {
+      final users = snapshot.docs.map(AppUser.fromFirestore).toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      return users;
+    });
   }
 
   /// Envoie un message et retourne le message réellement enregistré (avec son
   /// identifiant Firestore). Les erreurs Firestore remontent à l'appelant.
-  Future<ChatMessage> sendMessage(ChatMessage message) async {
+  ///
+  /// Pour une note vocale, [voiceNote] est découpé en morceaux compressés de
+  /// moins de 900 Ko dans `messages/{id}/audioChunks` (aucun Firebase Storage).
+  Future<ChatMessage> sendMessage(
+    ChatMessage message, {
+    VoiceNote? voiceNote,
+  }) async {
     final translatedText = await _resolveTranslation(
       originalText: message.originalText,
       provided: message.translatedText,
@@ -294,7 +300,22 @@ class ChatService {
 
     if (demo) {
       final id = 'local-${DateTime.now().microsecondsSinceEpoch}';
-      final saved = toSend.copyWith(id: id);
+      final demoChunks = voiceNote == null
+          ? const <VoiceNoteChunk>[]
+          : VoiceNoteCodec.encode(voiceNote.wavBytes);
+      final saved = toSend.copyWith(
+        id: id,
+        audioUrl: voiceNote == null ? toSend.audioUrl : 'demo://voice/$id',
+        audioDurationMs: voiceNote?.duration.inMilliseconds,
+        audioSizeBytes: voiceNote?.wavBytes.length,
+        audioChunkCount: voiceNote == null
+            ? toSend.audioChunkCount
+            : demoChunks.length,
+        audioMimeType: voiceNote == null ? toSend.audioMimeType : 'audio/wav',
+      );
+      if (voiceNote != null) {
+        DemoStore.voiceNotes[id] = voiceNote.wavBytes;
+      }
       DemoStore.messages.add(saved);
       DemoStore.notify();
       return saved;
@@ -302,9 +323,96 @@ class ChatService {
 
     final collection = _store.collection('messages');
     final reference = collection.doc();
-    final saved = toSend.copyWith(id: reference.id);
-    await reference.set(saved.toFirestore());
+    var saved = toSend.copyWith(id: reference.id);
+
+    if (voiceNote == null) {
+      await reference.set(saved.toFirestore());
+      return saved;
+    }
+
+    final chunks = VoiceNoteCodec.encode(voiceNote.wavBytes);
+    if (chunks.isEmpty) {
+      throw StateError('Note vocale vide.');
+    }
+    final batch = _store.batch();
+    final chunkCollection = reference.collection('audioChunks');
+    for (final chunk in chunks) {
+      batch.set(chunkCollection.doc(chunk.index.toString().padLeft(4, '0')), {
+        'index': chunk.index,
+        'data': Blob(chunk.bytes),
+        'encoding': chunk.encoding,
+        'rawSize': chunk.rawSize,
+        'mimeType': 'audio/wav',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    saved = saved.copyWith(
+      audioUrl: 'firestore://messages/${reference.id}/audioChunks',
+      audioDurationMs: voiceNote.duration.inMilliseconds,
+      audioSizeBytes: voiceNote.wavBytes.length,
+      audioChunkCount: chunks.length,
+      audioMimeType: 'audio/wav',
+    );
+    batch.set(reference, saved.toFirestore());
+    await batch.commit();
     return saved;
+  }
+
+  /// Charge l'audio WAV d'une note vocale : cache local puis morceaux
+  /// Firestore (ou [DemoStore] en mode démo). Renvoie `null` si aucun audio
+  /// n'est associé au message.
+  Future<Uint8List?> loadVoiceNote(ChatMessage message) async {
+    final hasAudio =
+        message.isVoice &&
+        (message.audioUrl != null ||
+            message.audioDurationMs != null ||
+            message.audioSizeBytes != null);
+    if (!hasAudio) return null;
+
+    if (demo) {
+      return DemoStore.voiceNotes[message.id];
+    }
+
+    final cached = await readCachedVoiceNote(message.id);
+    if (cached != null &&
+        cached.isNotEmpty &&
+        (message.audioSizeBytes == null ||
+            cached.length == message.audioSizeBytes)) {
+      return cached;
+    }
+
+    final snapshot = await _store
+        .collection('messages')
+        .doc(message.id)
+        .collection('audioChunks')
+        .orderBy('index')
+        .get();
+    if (snapshot.docs.isEmpty) return null;
+
+    final chunks = <VoiceNoteChunk>[];
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      final blob = data['data'];
+      if (blob is! Blob) {
+        throw StateError('Morceau audio illisible (${doc.id}).');
+      }
+      final index =
+          (data['index'] as num?)?.toInt() ??
+          int.tryParse(doc.id) ??
+          chunks.length;
+      chunks.add(
+        VoiceNoteChunk(
+          index: index,
+          bytes: blob.bytes,
+          rawSize: (data['rawSize'] as num?)?.toInt() ?? blob.bytes.length,
+          encoding: readString(data['encoding']) ?? 'none',
+        ),
+      );
+    }
+    final wavBytes = VoiceNoteCodec.decode(chunks);
+    if (wavBytes.isEmpty) return null;
+    await writeCachedVoiceNote(message.id, wavBytes);
+    return wavBytes;
   }
 
   Future<String> _resolveTranslation({
