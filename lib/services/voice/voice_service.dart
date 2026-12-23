@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -28,42 +31,52 @@ class VoiceService {
   ///
   /// Cette méthode ouvre l’enregistreur PCM local, envoie les chunks à Live et
   /// retourne le texte reçu. Elle ne doit jamais supprimer une note déjà
-  /// enregistrée si la connexion Live échoue.
+  /// enregistrée si la connexion Live échoue. Tous les abonnements et le micro
+  /// sont libérés dans `finally`, même en cas d'erreur ou d'annulation.
   Future<String?> listenAndTranscribe(AppLanguage language) async {
     final recorder = LocalAudioRecorder();
     final live = FirebaseLiveTranscriptionService();
+    StreamSubscription<String>? transcriptSub;
+    StreamSubscription<Object?>? errorSub;
+    StreamSubscription<Uint8List>? pcmSub;
     String latest = '';
 
-    final session = await recorder.start();
-    if (session == null) {
+    try {
+      final session = await recorder.start();
+      if (session == null) {
+        return null;
+      }
+
+      transcriptSub = live.transcript.listen((text) {
+        latest = text;
+      });
+      errorSub = live.errors.listen((error) {
+        // La Live API est optionnelle : l’enregistrement reste utilisable.
+        // ignore: avoid_print
+        print('EasyChat Live transcription error: $error');
+      });
+
+      final connected = await live.connect();
+      if (!connected) {
+        return null;
+      }
+      pcmSub = session.pcm.listen((chunk) {
+        unawaited(live.sendPcm(chunk));
+      });
+
+      await Future<void>.delayed(const Duration(seconds: 12));
+
+      final cleaned = latest.trim();
+      return cleaned.isEmpty ? null : cleaned;
+    } finally {
+      await pcmSub?.cancel();
+      await transcriptSub?.cancel();
+      await errorSub?.cancel();
+      await live.disconnect();
       await live.dispose();
+      await recorder.stop();
       await recorder.dispose();
-      return null;
     }
-
-    final transcriptSub = live.transcript.listen((text) {
-      latest = text;
-    });
-    live.errors.listen((error) {
-      // La Live API est optionnelle : l’enregistrement reste utilisable.
-      // ignore: avoid_print
-      print('EasyChat Live transcription error: $error');
-    });
-
-    await live.connect();
-    session.pcm.listen((chunk) {
-      live.sendPcm(chunk);
-    });
-
-    await Future<void>.delayed(const Duration(seconds: 12));
-    await transcriptSub.cancel();
-    await live.disconnect();
-    await recorder.stop();
-    await recorder.dispose();
-    await live.dispose();
-
-    final cleaned = latest.trim();
-    return cleaned.isEmpty ? null : cleaned;
   }
 
   Future<void> speak(String text, {required AppLanguage language}) async {

@@ -15,6 +15,10 @@ typedef Transcribe = Future<String?> Function(AppLanguage language);
 ///
 /// En mode démo (Firebase indisponible), tout reste en mémoire : l'appel est
 /// utilisable sur navigateur et desktop sans configuration supplémentaire.
+///
+/// Toutes les écritures Firestore sont partielles (`merge: true`) afin de ne
+/// jamais effacer `offer`, `answer` ou les champs des candidats ICE écrits par
+/// [WebRTCCallService].
 class CallService {
   CallService({
     this._firestore,
@@ -70,7 +74,11 @@ class CallService {
     }
   }
 
-  /// Démarre (ou reprend) un appel avec la langue de l'utilisateur local.
+  /// Prépare l'appel : lit le profil des participants et passe en `initiating`.
+  ///
+  /// Ne passe **jamais** à `active` ici : seule la réponse du destinataire
+  /// (`acceptCall`) active l'appel. L'écriture est fusionnée pour ne pas
+  /// effacer une offer/answer déjà présente.
   Future<void> startTranslatedCall({
     required String callId,
     required AppLanguage myLanguage,
@@ -79,15 +87,18 @@ class CallService {
     String? receivingUserId,
     String? receivingUserName,
   }) async {
+    final previous = _localState(callId, myLanguage: myLanguage);
     final state = CallState(
       callId: callId,
-      phase: CallPhase.active,
+      phase: CallPhase.initiating,
       myLanguage: myLanguage,
       remoteLanguage: myLanguage.other,
-      callingUserId: callingUserId,
-      callingUserName: callingUserName,
-      receivingUserId: receivingUserId,
-      receivingUserName: receivingUserName,
+      callingUserId: callingUserId ?? previous.callingUserId,
+      callingUserName: callingUserName ?? previous.callingUserName,
+      receivingUserId: receivingUserId ?? previous.receivingUserId,
+      receivingUserName: receivingUserName ?? previous.receivingUserName,
+      offer: previous.offer,
+      answer: previous.answer,
       updatedAt: DateTime.now(),
     );
 
@@ -97,14 +108,51 @@ class CallService {
     }
 
     try {
-      await _store.doc(_path(callId)).set(state.toMap());
+      await _store.doc(_path(callId)).set(<String, dynamic>{
+        'phase': CallPhase.initiating.code,
+        'myLanguage': state.myLanguage.code,
+        'remoteLanguage': state.remoteLanguage.code,
+        'callingUserId': state.callingUserId,
+        'callingUserName': state.callingUserName,
+        'receivingUserId': state.receivingUserId,
+        'receivingUserName': state.receivingUserName,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // Mode hors ligne : l'état local reste affiché.
+    }
+  }
+
+  /// Passe l'appel en `active` (réponse du destinataire ou simulation démo).
+  ///
+  /// Retourne l'état actif. En mode démo, l'état local est mis à jour.
+  Future<void> activateCall(String callId, {Map<String, dynamic>? answer}) async {
+    final previous = _localState(callId);
+    final state = previous.copyWith(
+      phase: CallPhase.active,
+      answer: answer,
+      updatedAt: DateTime.now(),
+    );
+    _demoCalls[callId] = state;
+    if (demo) return;
+
+    try {
+      final payload = <String, dynamic>{
+        'phase': CallPhase.active.code,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (answer != null) payload['answer'] = answer;
+      await _store.doc(_path(callId)).set(
+        payload,
+        SetOptions(merge: true),
+      );
     } catch (_) {
       // Mode hors ligne : l'état local reste affiché.
     }
   }
 
   /// Transcrit ce que je dis, traduit vers la langue de mon interlocuteur et
-  /// met à jour l'appel.
+  /// met à jour l'appel sans jamais écraser l'offer/answer ni la phase.
   Future<void> sendTranscription({
     required String callId,
     required String text,
@@ -124,8 +172,8 @@ class CallService {
         content;
 
     final previous = _localState(callId, myLanguage: language);
+    if (previous.phase == CallPhase.ended) return;
     final state = previous.copyWith(
-      phase: CallPhase.active,
       myLanguage: language,
       remoteLanguage: language.other,
       localText: content,
@@ -139,7 +187,13 @@ class CallService {
     }
 
     try {
-      await _store.doc(_path(callId)).set(state.toMap());
+      await _store.doc(_path(callId)).set(<String, dynamic>{
+        'myLanguage': state.myLanguage.code,
+        'remoteLanguage': state.remoteLanguage.code,
+        'localText': content,
+        'remoteText': translated,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     } catch (_) {
       // Mode hors ligne : l'état local reste affiché.
     }
@@ -159,7 +213,10 @@ class CallService {
     }
 
     try {
-      await _store.doc(_path(callId)).set(state.toMap());
+      await _store.doc(_path(callId)).set(<String, dynamic>{
+        'phase': CallPhase.ended.code,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     } catch (_) {
       // Mode hors ligne : l'état local reste affiché.
     }
