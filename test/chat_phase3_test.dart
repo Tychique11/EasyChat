@@ -108,17 +108,20 @@ class _CapturingChatService extends Fake implements ChatService {
   void resetMessagesPagination([String? conversationId]) {}
 
   @override
-  Stream<List<ChatMessage>> watchMessages(String conversationId) =>
-      Stream<List<ChatMessage>>.value(
-        DemoStore.messages
-            .where((message) => message.conversationId == conversationId)
-            .toList(),
-      );
+  Stream<List<ChatMessage>> watchMessages(
+    String conversationId, {
+    String? viewerId,
+  }) => Stream<List<ChatMessage>>.value(
+    DemoStore.messages
+        .where((message) => message.conversationId == conversationId)
+        .toList(),
+  );
 
   @override
   Future<List<ChatMessage>> loadMessagesPage(
     String conversationId, {
     int limit = 30,
+    String? viewerId,
   }) async => const <ChatMessage>[];
 
   @override

@@ -17,8 +17,10 @@ class _FakeChatService extends Fake implements ChatService {
   final List<ChatMessage> messages;
 
   @override
-  Stream<List<ChatMessage>> watchMessages(String conversationId) =>
-      Stream<List<ChatMessage>>.value(messages);
+  Stream<List<ChatMessage>> watchMessages(
+    String conversationId, {
+    String? viewerId,
+  }) => Stream<List<ChatMessage>>.value(messages);
 
   @override
   void resetMessagesPagination([String? conversationId]) {}
@@ -27,6 +29,7 @@ class _FakeChatService extends Fake implements ChatService {
   Future<List<ChatMessage>> loadMessagesPage(
     String conversationId, {
     int limit = 30,
+    String? viewerId,
   }) async => const <ChatMessage>[];
 
   @override
