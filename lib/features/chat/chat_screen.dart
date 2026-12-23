@@ -11,6 +11,7 @@ import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/profile/provider_utils.dart';
 import 'package:easy_chat/models/app_user.dart';
 import 'package:easy_chat/models/chat_message.dart';
+import 'package:easy_chat/services/notifications/push_notification_service.dart';
 import 'package:easy_chat/services/translation/translation_service.dart';
 import 'package:easy_chat/services/voice/firebase_live_transcription_service.dart';
 import 'package:easy_chat/services/voice/local_audio_recorder.dart';
@@ -42,6 +43,7 @@ class ChatScreen extends StatefulWidget {
   final ChatService? chatService;
   final TranslationService? translation;
   final VoiceService? voiceService;
+  final PushNotificationService? notifications;
   final String? peerId;
   final String? peerName;
   final LocalAudioRecorder? audioRecorder;
@@ -56,6 +58,7 @@ class ChatScreen extends StatefulWidget {
     this.chatService,
     this.translation,
     this.voiceService,
+    this.notifications,
     this.peerId,
     this.peerName,
     this.audioRecorder,
@@ -332,6 +335,16 @@ class _ChatScreenState extends State<ChatScreen> {
         pending.status = _MessageSendStatus.sent;
         pending.sentId = saved.id;
       });
+      final notifications = widget.notifications;
+      final recipientId = widget.peerId;
+      if (notifications != null && recipientId != null) {
+        unawaited(
+          notifications.notifyMessageSent(
+            messageId: saved.id,
+            recipientId: recipientId,
+          ),
+        );
+      }
       return true;
     } catch (_) {
       if (!mounted) return false;

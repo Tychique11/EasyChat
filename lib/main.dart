@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
@@ -10,6 +14,7 @@ import 'features/chat/chat_service.dart';
 import 'features/feed/feed_service.dart';
 import 'features/profile/language_controller.dart';
 import 'features/settings/theme_controller.dart';
+import 'services/notifications/push_notification_service.dart';
 import 'services/translation/translation_service.dart';
 import 'services/voice/voice_service.dart';
 
@@ -41,6 +46,25 @@ Future<void> main() async {
     translation: translation,
     transcribe: (lang) => voice.listenAndTranscribe(lang),
   );
+  final notifications = PushNotificationService(
+    navigatorKey: EasyChatApp.navigatorKey,
+  )..callService = call;
+  if (!demo) {
+    FirebaseMessaging.onBackgroundMessage(
+      easyChatFirebaseMessagingBackgroundHandler,
+    );
+    FlutterCallkitIncoming.acceptCallHandle(
+      easyChatCallkitAcceptBackgroundHandler,
+    );
+    await notifications.initialize(userId: profile?.id);
+    auth.authStateChanges.listen((user) {
+      if (user == null) {
+        unawaited(notifications.unbindUser());
+      } else {
+        unawaited(notifications.bindUser(user.uid));
+      }
+    });
+  }
 
   runApp(
     MultiProvider(
@@ -56,6 +80,7 @@ Future<void> main() async {
         Provider<ChatService>.value(value: chat),
         Provider<CallService>.value(value: call),
         Provider<CallHistoryService>.value(value: callHistory),
+        Provider<PushNotificationService>.value(value: notifications),
       ],
       child: const EasyChatApp(),
     ),

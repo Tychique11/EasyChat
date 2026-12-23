@@ -1,0 +1,6 @@
+name = "easychat-push"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "easychat-tychique-2026"

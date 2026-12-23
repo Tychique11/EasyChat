@@ -27,6 +27,7 @@ import 'features/profile/provider_utils.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/theme_controller.dart';
 import 'features/shell/app_shell.dart';
+import 'services/notifications/push_notification_service.dart';
 import 'services/translation/translation_service.dart';
 import 'services/voice/voice_service.dart';
 import 'theme/app_theme.dart';
@@ -36,6 +37,9 @@ import 'theme/app_theme.dart';
 /// Les écrans restent construisibles sans provider (tests, aperçus isolés) :
 /// `maybeRead` renvoie `null` et chaque écran applique alors son propre repli.
 class EasyChatApp extends StatelessWidget {
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
+
   const EasyChatApp({
     super.key,
     this.themeMode = ThemeMode.system,
@@ -53,6 +57,7 @@ class EasyChatApp extends StatelessWidget {
     final languageController = _watchLanguageController(context);
 
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'EasyChat',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
@@ -117,9 +122,11 @@ class EasyChatApp extends StatelessWidget {
             callId: resolvedCallId,
             viewer: viewer,
             peer: peer,
+            peerId: peerId ?? peer?.id,
             peerName: peerName ?? peer?.name,
             callService: maybeRead<CallService>(context),
             voiceService: maybeRead<VoiceService>(context),
+            notifications: maybeRead<PushNotificationService>(context),
             isCaller: isCaller,
           );
         },
@@ -175,12 +182,13 @@ class EasyChatApp extends StatelessWidget {
     final peer = _peerFor(conversationId, peerId, viewer);
     return ChatScreen(
       conversationId: conversationId,
-      peerId: peer?.id,
+      peerId: peer?.id ?? peerId,
       peerName: peerName ?? peer?.name,
       viewer: viewer,
       chatService: maybeRead<ChatService>(context),
       translation: maybeRead<TranslationService>(context),
       voiceService: maybeRead<VoiceService>(context),
+      notifications: maybeRead<PushNotificationService>(context),
       onVoiceInput: () => _voiceInput(
         context,
         maybeRead<LanguageController>(context)?.language ??
@@ -228,6 +236,9 @@ class EasyChatApp extends StatelessWidget {
           (peerId == null && user.id == conversationId)) {
         return user;
       }
+    }
+    if (peerId != null && peerId.isNotEmpty) {
+      return null;
     }
     for (final user in SampleData.users) {
       if (user.id != viewer.id) {

@@ -7,6 +7,7 @@ import '../../../core/mock/sample_data.dart';
 import '../../../models/app_user.dart';
 import '../../../services/voice/firebase_live_transcription_service.dart';
 import '../../../services/voice/local_audio_recorder.dart';
+import '../../../services/notifications/push_notification_service.dart';
 import '../../../services/voice/voice_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/easy_chat_chrome.dart';
@@ -24,9 +25,11 @@ class CallScreen extends StatefulWidget {
     this.callId = 'c1',
     this.viewer,
     this.peer,
+    this.peerId,
     this.peerName,
     this.callService,
     this.voiceService,
+    this.notifications,
     this.onEndCall,
     this.isCaller = true,
     this.tonePlayer,
@@ -38,9 +41,11 @@ class CallScreen extends StatefulWidget {
   final String callId;
   final AppUser? viewer;
   final AppUser? peer;
+  final String? peerId;
   final String? peerName;
   final CallService? callService;
   final VoiceService? voiceService;
+  final PushNotificationService? notifications;
   final VoidCallback? onEndCall;
   final bool isCaller;
 
@@ -105,10 +110,9 @@ class _CallScreenState extends State<CallScreen> {
       myLanguage: currentUser.preferredLang,
     );
 
-    _callSubscription = _callService.watchCall(widget.callId).listen(
-      _onCallState,
-      onError: (Object _) {},
-    );
+    _callSubscription = _callService
+        .watchCall(widget.callId)
+        .listen(_onCallState, onError: (Object _) {});
 
     if (!widget.isCaller) {
       _ringing = true;
@@ -181,7 +185,11 @@ class _CallScreenState extends State<CallScreen> {
   void _onWebrtcConnectionState(RTCPeerConnectionState state) {
     if (!mounted || _ending) return;
     if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+      final newlyConnected = !_connectionReady;
       _connectionReady = true;
+      if (newlyConnected && widget.notifications != null) {
+        unawaited(widget.notifications!.markCallConnected(widget.callId));
+      }
       _maybeStartConnected();
       if (mounted) setState(() {});
     } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
@@ -237,7 +245,7 @@ class _CallScreenState extends State<CallScreen> {
         myLanguage: currentUser.preferredLang,
         callingUserId: currentUser.id,
         callingUserName: currentUser.name,
-        receivingUserId: widget.peer?.id,
+        receivingUserId: widget.peerId ?? widget.peer?.id,
         receivingUserName: _peerName,
       );
       if (!mounted) return;
@@ -259,6 +267,10 @@ class _CallScreenState extends State<CallScreen> {
       }
 
       await _webrtcService.createOffer(callId: widget.callId);
+      final notifications = widget.notifications;
+      if (notifications != null) {
+        unawaited(notifications.notifyCallStarted(callId: widget.callId));
+      }
       if (!mounted) return;
       setState(() {
         _ringing = true;
@@ -636,8 +648,7 @@ class _CallScreenState extends State<CallScreen> {
                             backgroundColor: AppColors.hangUp,
                             foregroundColor: Colors.white,
                             bordered: false,
-                            onPressed: () =>
-                                unawaited(_declineIncomingCall()),
+                            onPressed: () => unawaited(_declineIncomingCall()),
                           ),
                         ],
                       )
@@ -684,9 +695,7 @@ class _CallScreenState extends State<CallScreen> {
                                 () => _speakerEnabled = !_speakerEnabled,
                               );
                               unawaited(
-                                _webrtcService.setSpeakerphone(
-                                  _speakerEnabled,
-                                ),
+                                _webrtcService.setSpeakerphone(_speakerEnabled),
                               );
                             },
                           ),
