@@ -560,18 +560,24 @@ class _CallScreenState extends State<CallScreen> {
         ? state.localText!
         : 'La transcription apparaîtra ici...';
 
-    return EasyChatHeaderSheet(
-      header: Align(
-        alignment: Alignment.centerLeft,
-        child: EasyChatHeaderTitle(
-          title: _incomingPending ? 'Appel entrant' : 'Appel en cours',
-          showBack: true,
-          onBack: () => unawaited(
-            _terminateCall(decline: _incomingPending && !widget.isCaller),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _ending) return;
+        unawaited(_terminateCall(decline: _incomingPending && !widget.isCaller));
+      },
+      child: EasyChatHeaderSheet(
+        header: Align(
+          alignment: Alignment.centerLeft,
+          child: EasyChatHeaderTitle(
+            title: _incomingPending ? 'Appel entrant' : 'Appel en cours',
+            showBack: true,
+            onBack: () => unawaited(
+              _terminateCall(decline: _incomingPending && !widget.isCaller),
+            ),
           ),
         ),
-      ),
-      child: SafeArea(
+        child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
@@ -635,8 +641,8 @@ class _CallScreenState extends State<CallScreen> {
                           _CircleCallButton(
                             icon: Icons.call_rounded,
                             label: 'Décrocher',
-                            backgroundColor: AppColors.online,
-                            foregroundColor: Colors.white,
+                            backgroundColor: context.ecPrimary,
+                            foregroundColor: context.ecOnPrimary,
                             bordered: false,
                             onPressed: _startingCall
                                 ? null
@@ -725,6 +731,7 @@ class _CallScreenState extends State<CallScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
