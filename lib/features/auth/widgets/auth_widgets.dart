@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/l10n/app_strings.dart';
+import 'package:easy_chat/theme/app_theme.dart';
+import 'package:easy_chat/theme/easy_chat_chrome.dart';
 
-/// Petit bouton rond « retour » identique en haut des écrans d'auth.
+/// Petit bouton rond « retour » utilisé sur les écrans d'auth.
 class AuthBackButton extends StatelessWidget {
   const AuthBackButton({super.key, required this.onPressed});
 
@@ -10,18 +12,14 @@ class AuthBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return EasyChatHeaderBackButton(
       onPressed: onPressed,
-      icon: const Icon(Icons.arrow_back_rounded),
       tooltip: AppStrings.of(context).back,
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
     );
   }
 }
 
-/// Logo EasyChat : carré arrondi dégradé + bulle de discussion.
+/// Logo EasyChat officiel.
 class EasyChatMark extends StatelessWidget {
   const EasyChatMark({super.key, this.size = 52});
 
@@ -29,31 +27,32 @@ class EasyChatMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primary, scheme.tertiary],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.26),
+      child: Image.asset(
+        'assets/branding/EasyChat_logo.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(size * 0.26),
+          ),
+          child: Icon(
+            Icons.chat_bubble_outline_rounded,
+            color: Colors.white,
+            size: size * 0.5,
+          ),
         ),
-        borderRadius: BorderRadius.all(Radius.circular(size * 0.3)),
-      ),
-      child: Icon(
-        Icons.chat_bubble_outline_rounded,
-        color: scheme.onPrimary,
-        size: size * 0.5,
       ),
     );
   }
 }
 
-/// Champ de texte arrondi avec icône, façon « Sign Up » du design.
-///
-/// Le libellé est affiché en `hintText` (comme sur la maquette), la validation
-/// passe par [validator].
+/// Champ de texte arrondi (`borderRadius: 20`, hauteur min `56px`) fidèle aux maquettes.
 class AuthTextField extends StatelessWidget {
   const AuthTextField({
     super.key,
@@ -88,7 +87,6 @@ class AuthTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return TextFormField(
       controller: controller,
       focusNode: focusNode,
@@ -102,13 +100,36 @@ class AuthTextField extends StatelessWidget {
       onChanged: onChanged,
       style: TextStyle(
         fontSize: 15,
-        fontWeight: FontWeight.w500,
-        color: scheme.onSurface,
+        fontWeight: FontWeight.w400,
+        color: context.ecText,
       ),
       decoration: InputDecoration(
         hintText: hint,
-        prefixIcon: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+        filled: true,
+        fillColor: context.ecSurface,
+        constraints: const BoxConstraints(minHeight: 56),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 14, right: 10),
+          child: Icon(icon, size: 22, color: context.ecMuted),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 46),
         suffixIcon: suffixIcon,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: context.ecBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: context.ecBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: context.ecPrimary, width: 1.8),
+        ),
       ),
     );
   }
@@ -166,13 +187,14 @@ class _AuthPasswordFieldState extends State<AuthPasswordField> {
         icon: Icon(
           _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
           size: 20,
+          color: context.ecMuted,
         ),
       ),
     );
   }
 }
 
-/// Bouton principal plein, arrondi, avec état de chargement.
+/// Bouton principal pilule (`height: 52`, `radius: 26`), avec chargement.
 class AuthPrimaryButton extends StatelessWidget {
   const AuthPrimaryButton({
     super.key,
@@ -190,17 +212,21 @@ class AuthPrimaryButton extends StatelessWidget {
     return FilledButton(
       onPressed: loading ? null : onPressed,
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(54),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-        ),
+        backgroundColor: context.ecPrimary,
+        foregroundColor: context.ecOnPrimary,
+        minimumSize: const Size.fromHeight(52),
+        shape: const StadiumBorder(),
+        elevation: 0,
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ),
       child: loading
-          ? const SizedBox(
+          ? SizedBox(
               width: 22,
               height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
+              child: CircularProgressIndicator(
+                strokeWidth: 2.4,
+                color: context.ecOnPrimary,
+              ),
             )
           : Text(label),
     );
@@ -220,7 +246,7 @@ class AuthErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: scheme.errorContainer,
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

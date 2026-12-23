@@ -2,16 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../core/enums/app_enums.dart';
 import '../../../core/mock/sample_data.dart';
 import '../../../models/app_user.dart';
 import '../../../services/voice/voice_service.dart';
+import '../../../theme/app_theme.dart';
+import '../../../theme/easy_chat_chrome.dart';
 import '../../profile/initials.dart';
 import '../call_service.dart';
 import '../models/call_state.dart';
 import '../webrtc_call_service.dart';
 
-/// Écran d'appel traduit : STT → traduction → TTS, avec état partagé.
+/// Écran d'appel traduit fidèle aux maquettes HTML Appel (clair & sombre).
 class CallScreen extends StatefulWidget {
   const CallScreen({
     super.key,
@@ -44,6 +45,7 @@ class _CallScreenState extends State<CallScreen> {
 
   bool _microphoneMuted = false;
   bool _speakerEnabled = false;
+  bool _translationEnabled = true;
 
   late final CallService _callService;
   late final VoiceService _voiceService;
@@ -208,160 +210,202 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Appel vocal'), centerTitle: true),
-      body: SafeArea(
+    return EasyChatHeaderSheet(
+      header: Align(
+        alignment: Alignment.centerLeft,
+        child: EasyChatHeaderTitle(
+          title: _incomingPending ? 'Appel entrant' : 'Appel en cours',
+          showBack: true,
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Spacer(),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+          child: StreamBuilder<CallState>(
+            stream: _callService.watchCall(widget.callId),
+            initialData: _callService.currentState(widget.callId),
+            builder: (context, snapshot) {
+              final state =
+                  snapshot.data ??
+                  CallState.idle(
+                    widget.callId,
+                    myLanguage: currentUser.preferredLang,
+                  );
 
-              CircleAvatar(
-                radius: 55,
-                backgroundColor: theme.colorScheme.primaryContainer,
-                child: Text(
-                  initialsFor(_peerName),
-                  style: theme.textTheme.headlineMedium,
-                ),
-              ),
+              final status = state.phase == CallPhase.ended
+                  ? 'Appel terminé'
+                  : '$_formattedDuration · ${_translationEnabled ? 'traduction activée' : (_connected ? 'en ligne' : 'appel en cours')}';
 
-              const SizedBox(height: 20),
+              final subtitleText = state.remoteText?.isNotEmpty == true
+                  ? state.remoteText!
+                  : state.localText?.isNotEmpty == true
+                  ? state.localText!
+                  : 'La transcription apparaîtra ici...';
 
-              Text(_peerName, style: theme.textTheme.headlineSmall),
-
-              const SizedBox(height: 8),
-
-              StreamBuilder<CallState>(
-                stream: _callService.watchCall(widget.callId),
-                initialData: _callService.currentState(widget.callId),
-                builder: (context, snapshot) {
-                  final state =
-                      snapshot.data ??
-                      CallState.idle(
-                        widget.callId,
-                        myLanguage: currentUser.preferredLang,
-                      );
-
-                  return Column(
-                    children: [
-                      Text(
-                        '${state.myLanguage.displayName} ↔ '
-                        '${state.remoteLanguage.displayName}',
-                        style: theme.textTheme.bodyMedium,
+              return Column(
+                children: [
+                  const SizedBox(height: 12),
+                  EasyChatAvatar(
+                    label: initialsFor(_peerName),
+                    size: 112,
+                    fontSize: 32,
+                    photoUrl: widget.peer?.photoUrl,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _peerName,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: context.ecText,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    status,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: context.ecMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  EasyChatCard(
+                    padding: const EdgeInsets.all(16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Sous-titres',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.ecMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitleText,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: context.ecText,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _formattedDuration,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        state.phase == CallPhase.ended
-                            ? 'Appel terminé'
-                            : 'Appel en cours',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const Spacer(),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                  ),
+                  const Spacer(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: _incomingPending
+                        ? Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.closed_caption),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Transcription en direct',
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.bold,
+                              _CircleCallButton(
+                                icon: Icons.call_rounded,
+                                label: 'Décrocher',
+                                backgroundColor: AppColors.online,
+                                foregroundColor: Colors.white,
+                                bordered: false,
+                                onPressed: _startingCall
+                                    ? null
+                                    : () => unawaited(_acceptIncomingCall()),
+                              ),
+                              _CircleCallButton(
+                                icon: Icons.call_end_rounded,
+                                label: 'Refuser',
+                                backgroundColor: AppColors.hangUp,
+                                foregroundColor: Colors.white,
+                                bordered: false,
+                                onPressed: () =>
+                                    unawaited(_declineIncomingCall()),
+                              ),
+                            ],
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _CircleCallButton(
+                                icon: _microphoneMuted
+                                    ? Icons.mic_off_outlined
+                                    : Icons.mic_none_rounded,
+                                label: _microphoneMuted
+                                    ? 'Activer le micro'
+                                    : 'Couper le micro',
+                                backgroundColor: _microphoneMuted
+                                    ? context.ecPrimary
+                                    : context.ecSurface,
+                                foregroundColor: _microphoneMuted
+                                    ? context.ecOnPrimary
+                                    : context.ecText,
+                                bordered: !_microphoneMuted,
+                                onPressed: () {
+                                  setState(
+                                    () => _microphoneMuted = !_microphoneMuted,
+                                  );
+                                  unawaited(
+                                    _webrtcService.setMuted(_microphoneMuted),
+                                  );
+                                },
+                              ),
+                              _CircleCallButton(
+                                icon: _speakerEnabled
+                                    ? Icons.volume_up_outlined
+                                    : Icons.volume_down_outlined,
+                                label: 'Haut-parleur',
+                                backgroundColor: _speakerEnabled
+                                    ? context.ecPrimary
+                                    : context.ecSurface,
+                                foregroundColor: _speakerEnabled
+                                    ? context.ecOnPrimary
+                                    : context.ecText,
+                                bordered: !_speakerEnabled,
+                                onPressed: () {
+                                  setState(
+                                    () => _speakerEnabled = !_speakerEnabled,
+                                  );
+                                  unawaited(
+                                    _webrtcService.setSpeakerphone(
+                                      _speakerEnabled,
                                     ),
-                                  ),
-                                ],
+                                  );
+                                },
                               ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Moi : ${state.localText ?? 'La transcription apparaîtra ici...'}',
+                              _CircleCallButton(
+                                icon: Icons.translate_rounded,
+                                label: 'Traduction',
+                                backgroundColor: _translationEnabled
+                                    ? context.ecPrimary
+                                    : context.ecSurface,
+                                foregroundColor: _translationEnabled
+                                    ? context.ecOnPrimary
+                                    : context.ecText,
+                                bordered: !_translationEnabled,
+                                onPressed: () => setState(
+                                  () => _translationEnabled =
+                                      !_translationEnabled,
+                                ),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Traduit (${state.remoteLanguage.displayName}) : '
-                                '${state.remoteText ?? '—'}',
+                              _CircleCallButton(
+                                icon: Icons.call_end_rounded,
+                                label: 'Raccrocher',
+                                backgroundColor: AppColors.hangUp,
+                                foregroundColor: Colors.white,
+                                bordered: false,
+                                onPressed: () => unawaited(_endCall()),
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-
-              const Spacer(),
-
-              Wrap(
-                alignment: WrapAlignment.spaceEvenly,
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  _CallControl(
-                    icon: _microphoneMuted ? Icons.mic_off : Icons.mic,
-                    label: _microphoneMuted ? 'Activer' : 'Muet',
-                    onPressed: () {
-                      setState(() => _microphoneMuted = !_microphoneMuted);
-                      unawaited(_webrtcService.setMuted(_microphoneMuted));
-                    },
-                  ),
-                  if (_incomingPending)
-                    _CallControl(
-                      icon: Icons.call,
-                      label: 'Décrocher',
-                      backgroundColor: theme.colorScheme.primary,
-                      foregroundColor: theme.colorScheme.onPrimary,
-                      onPressed: _startingCall
-                          ? null
-                          : () => unawaited(_acceptIncomingCall()),
-                    )
-                  else
-                    _CallControl(
-                      icon: Icons.check_circle_outline,
-                      label: _connected ? 'En ligne' : 'Appel en cours',
-                      onPressed: null,
-                    ),
-                  if (_incomingPending)
-                    _CallControl(
-                      icon: Icons.call_end,
-                      label: 'Refuser',
-                      backgroundColor: theme.colorScheme.error,
-                      foregroundColor: theme.colorScheme.onError,
-                      onPressed: () => unawaited(_declineIncomingCall()),
-                    ),
-                  _CallControl(
-                    icon: _speakerEnabled ? Icons.volume_up : Icons.volume_down,
-                    label: 'Haut-parleur',
-                    onPressed: () {
-                      setState(() => _speakerEnabled = !_speakerEnabled);
-                      unawaited(
-                        _webrtcService.setSpeakerphone(_speakerEnabled),
-                      );
-                    },
-                  ),
-                  _CallControl(
-                    icon: Icons.call_end,
-                    label: 'Raccrocher',
-                    backgroundColor: theme.colorScheme.error,
-                    foregroundColor: theme.colorScheme.onError,
-                    onPressed: () => unawaited(_endCall()),
                   ),
                 ],
-              ),
-
-              const SizedBox(height: 24),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -369,37 +413,48 @@ class _CallScreenState extends State<CallScreen> {
   }
 }
 
-class _CallControl extends StatelessWidget {
-  const _CallControl({
+class _CircleCallButton extends StatelessWidget {
+  const _CircleCallButton({
     required this.icon,
     required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.bordered,
     required this.onPressed,
-    this.backgroundColor,
-    this.foregroundColor,
   });
 
   final IconData icon;
   final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final bool bordered;
   final VoidCallback? onPressed;
-  final Color? backgroundColor;
-  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton.filled(
-          onPressed: onPressed,
-          icon: Icon(icon),
-          style: IconButton.styleFrom(
-            backgroundColor: backgroundColor,
-            foregroundColor: foregroundColor,
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: backgroundColor,
+          shape: CircleBorder(
+            side: bordered
+                ? BorderSide(color: context.ecBorder)
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: Icon(icon, size: 24, color: foregroundColor),
+            ),
           ),
         ),
-        const SizedBox(height: 6),
-        Text(label),
-      ],
+      ),
     );
   }
 }

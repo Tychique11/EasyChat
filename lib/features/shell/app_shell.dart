@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/l10n/app_strings.dart';
+import 'package:easy_chat/theme/app_theme.dart';
 
 /// Coque principale : Messages, Appels, Paramètres.
+///
+/// Barre de navigation à 3 boutons ronds `64×64` (icônes seules, fidèle aux
+/// maquettes HTML clair & sombre).
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
@@ -45,7 +49,9 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
     final labels = <String>['Messages', 'Appels', strings.settings];
+
     return Scaffold(
+      backgroundColor: context.ecCanvas,
       body: IndexedStack(
         index: _index,
         children: [widget.messages, widget.calls, widget.settings],
@@ -55,79 +61,60 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildRoundedTabBar(BuildContext context, List<String> labels) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final icons = <IconData>[
+    const icons = <IconData>[
       Icons.chat_bubble_outline_rounded,
       Icons.phone_outlined,
-      Icons.settings_outlined,
+      Icons.tune_rounded,
     ];
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: List<Widget>.generate(3, (index) {
-            final active = _index == index;
-            final background = active
-                ? const Color(0xFF2451D6)
-                : dark
-                ? const Color(0xFF1F2228)
-                : const Color(0xFFFFFFFF);
-            final foreground = active
-                ? const Color(0xFFFFFFFF)
-                : dark
-                ? const Color(0xFFF5F6F7)
-                : const Color(0xFF111827);
+    return ColoredBox(
+      color: context.ecCanvas,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List<Widget>.generate(_tabCount, (index) {
+              final active = _index == index;
+              final background = active ? context.ecPrimary : context.ecSurface;
+              final foreground =
+                  active ? context.ecOnPrimary : context.ecText;
 
-            return Semantics(
-              button: true,
-              label: labels[index],
-              selected: active,
-              child: InkWell(
-                onTap: () => _select(index),
-                customBorder: const CircleBorder(),
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: background,
-                    shape: BoxShape.circle,
-                    border: active
-                        ? null
-                        : Border.all(
-                            color: dark
-                                ? const Color(0xFF343840)
-                                : const Color(0xFFE2E6EF),
+              return Padding(
+                padding: EdgeInsets.only(left: index == 0 ? 0 : 28),
+                child: Semantics(
+                  button: true,
+                  label: labels[index],
+                  selected: active,
+                  child: Tooltip(
+                    message: labels[index],
+                    child: Material(
+                      color: background,
+                      shape: CircleBorder(
+                        side: active
+                            ? BorderSide.none
+                            : BorderSide(color: context.ecBorder, width: 1),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _select(index),
+                        child: SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: Icon(
+                            icons[index],
+                            size: 24,
+                            color: foreground,
                           ),
-                  ),
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Icon(icons[index], size: 22, color: foreground),
-                      const SizedBox(height: 2),
-                      Text(
-                        labels[index],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          height: 1,
-                          color: foreground,
-                          fontWeight: active
-                              ? FontWeight.w800
-                              : FontWeight.w600,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
+          ),
         ),
       ),
     );

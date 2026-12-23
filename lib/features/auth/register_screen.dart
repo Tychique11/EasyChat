@@ -7,9 +7,10 @@ import 'package:easy_chat/features/auth/auth_validators.dart';
 import 'package:easy_chat/features/auth/widgets/auth_widgets.dart';
 import 'package:easy_chat/features/profile/language_controller.dart';
 import 'package:easy_chat/features/profile/provider_utils.dart';
+import 'package:easy_chat/theme/app_theme.dart';
+import 'package:easy_chat/theme/easy_chat_chrome.dart';
 
-/// Inscription e-mail / mot de passe, fidèle à la maquette « Create your
-/// account » (sans la section de connexion sociale, non disponible sur Spark).
+/// Inscription e-mail / mot de passe (maquettes HTML clair & sombre).
 class RegisterScreen extends StatelessWidget {
   const RegisterScreen({super.key, this.authService});
 
@@ -87,12 +88,10 @@ class _RegisterFormState extends State<_RegisterForm> {
         });
         return;
       }
-      // Connexion automatique : le compte est actif dès l'inscription.
       final language = maybeRead<LanguageController>(context);
       if (language != null) {
         final chosen = language.language;
         await language.load(user);
-        // Conserve la langue choisie avant l'inscription pour le nouveau compte.
         if (chosen != user.preferredLang) {
           await language.setLanguage(chosen);
         }
@@ -127,115 +126,117 @@ class _RegisterFormState extends State<_RegisterForm> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
 
-    return Scaffold(
-      body: SafeArea(
+    return EasyChatHeaderSheet(
+      header: Align(
+        alignment: Alignment.centerLeft,
+        child: EasyChatHeaderTitle(
+          title: strings.registerTitle,
+          subtitle: strings.registerSubtitle,
+          showBack: true,
+          backTooltip: strings.back,
+          onBack: _goBack,
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Form(
-                key: _formKey,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AuthBackButton(onPressed: _goBack),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        strings.registerTitle,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        strings.registerSubtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      if (_error != null) ...[
-                        AuthErrorBanner(message: _error!),
-                        const SizedBox(height: 16),
-                      ],
-                      AuthTextField(
-                        controller: _nameController,
-                        hint: strings.displayNameHint,
-                        icon: Icons.person_outline_rounded,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.name],
-                        validator: (value) =>
-                            AuthValidators.name(value, strings.language),
-                        onSubmitted: (_) => _emailFocus.requestFocus(),
-                      ),
-                      const SizedBox(height: 14),
-                      AuthTextField(
-                        controller: _emailController,
-                        hint: strings.emailHint,
-                        icon: Icons.mail_outline_rounded,
-                        focusNode: _emailFocus,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        validator: (value) =>
-                            AuthValidators.email(value, strings.language),
-                        onSubmitted: (_) => _passwordFocus.requestFocus(),
-                      ),
-                      const SizedBox(height: 14),
-                      AuthPasswordField(
-                        controller: _passwordController,
-                        focusNode: _passwordFocus,
-                        autofillHints: const [AutofillHints.newPassword],
-                        validator: (value) =>
-                            AuthValidators.password(value, strings.language),
-                        onSubmitted: (_) => _submit(),
-                      ),
-                      const SizedBox(height: 24),
-                      AuthPrimaryButton(
-                        label: strings.registerButton,
-                        loading: _loading,
-                        onPressed: _submit,
-                      ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Form(
+              key: _formKey,
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null) ...[
+                      AuthErrorBanner(message: _error!),
                       const SizedBox(height: 12),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            strings.haveAccount,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                    ],
+                    AuthTextField(
+                      controller: _nameController,
+                      hint: strings.displayNameHint,
+                      icon: Icons.person_outline_rounded,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.name],
+                      validator: (value) =>
+                          AuthValidators.name(value, strings.language),
+                      onSubmitted: (_) => _emailFocus.requestFocus(),
+                    ),
+                    const SizedBox(height: 12),
+                    AuthTextField(
+                      controller: _emailController,
+                      hint: strings.emailHint,
+                      icon: Icons.mail_outline_rounded,
+                      focusNode: _emailFocus,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      validator: (value) =>
+                          AuthValidators.email(value, strings.language),
+                      onSubmitted: (_) => _passwordFocus.requestFocus(),
+                    ),
+                    const SizedBox(height: 12),
+                    AuthPasswordField(
+                      controller: _passwordController,
+                      focusNode: _passwordFocus,
+                      autofillHints: const [AutofillHints.newPassword],
+                      validator: (value) =>
+                          AuthValidators.password(value, strings.language),
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: 12),
+                    AuthPrimaryButton(
+                      label: strings.registerButton,
+                      loading: _loading,
+                      onPressed: _submit,
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${strings.haveAccount} ',
+                          style: TextStyle(
+                            color: context.ecMuted,
+                            fontSize: 15,
                           ),
-                          TextButton(
-                            onPressed: _loading
-                                ? null
-                                : () => Navigator.of(
+                        ),
+                        InkWell(
+                          onTap: _loading
+                              ? null
+                              : () => Navigator.of(
                                     context,
                                   ).pushReplacementNamed(AppRoutes.login),
-                            child: Text(strings.loginButton),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              strings.loginButton,
+                              style: TextStyle(
+                                color: context.ecPrimary,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        strings.terms,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.4,
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      strings.terms,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: context.ecMuted,
+                        fontSize: 13,
+                        height: 1.4,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

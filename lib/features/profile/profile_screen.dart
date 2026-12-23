@@ -3,22 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
-import 'package:easy_chat/features/auth/widgets/auth_widgets.dart';
 import 'package:easy_chat/features/profile/initials.dart';
 import 'package:easy_chat/features/profile/language_controller.dart';
 import 'package:easy_chat/features/profile/language_picker.dart';
 import 'package:easy_chat/features/profile/provider_utils.dart';
 import 'package:easy_chat/models/app_user.dart';
+import 'package:easy_chat/theme/app_theme.dart';
+import 'package:easy_chat/theme/easy_chat_chrome.dart';
 
 /// Profil : nom, e-mail, avatar à initiales et langue native.
-///
-/// Le mode Texte / Vocal ne se choisit pas ici : comme sur WhatsApp, il se
-/// bascule dans la conversation (clavier ou micro), en même temps que la
-/// langue que l'utilisateur parle à ce moment-là.
-///
-/// Fonctionne branché sur le `Provider<LanguageController>` du Membre 1, ou de
-/// façon autonome (contrôleur local + `SampleData.me`) tant que l'auth n'est
-/// pas fusionnée.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
@@ -90,8 +83,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _continue() {
-    // « Continuer » termine la configuration du profil et donne accès à
-    // l'application (fil), avec une pile de navigation propre.
     Navigator.of(
       context,
     ).pushNamedAndRemoveUntil(AppRoutes.feed, (route) => false);
@@ -119,71 +110,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final controller = _controller;
 
     if (controller == null) {
       return const Scaffold(body: SizedBox.shrink());
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListenableBuilder(
-              listenable: controller,
-              builder: (context, _) {
-                final user = controller.user ?? widget.user ?? SampleData.me;
-                return Column(
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final user = controller.user ?? widget.user ?? SampleData.me;
+        return EasyChatHeaderSheet(
+          header: EasyChatHeaderTitle(
+            title: 'Ton profil',
+            subtitle: 'Choisis la langue que tu parles.',
+            showBack: true,
+            onBack: () => Navigator.of(context).maybePop(),
+            trailing: EasyChatHeaderCircleButton(
+              icon: Icons.tune_rounded,
+              tooltip: 'Paramètres',
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.settings),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
                   children: [
                     Expanded(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(
-                              children: [
-                                AuthBackButton(
-                                  onPressed: () =>
-                                      Navigator.of(context).maybePop(),
-                                ),
-                                const Spacer(),
-                                IconButton(
-                                  onPressed: () => Navigator.of(
-                                    context,
-                                  ).pushNamed(AppRoutes.settings),
-                                  icon: const Icon(
-                                    Icons.settings_outlined,
-                                    size: 22,
-                                  ),
-                                  tooltip: 'Paramètres',
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Ton profil',
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Choisis la langue que tu parles.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 24),
                             _Avatar(
                               initials: initialsFor(user.name),
+                              photoUrl: user.photoUrl,
                               onTap: _photoNotAvailable,
                             ),
-                            const SizedBox(height: 28),
+                            const SizedBox(height: 24),
                             _InfoField(
                               icon: Icons.person_outline_rounded,
                               label: 'Nom affiché',
@@ -195,11 +163,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               label: 'Adresse e-mail',
                               value: user.email,
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 20),
                             Text(
                               'Langue native',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: scheme.onSurface,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: context.ecText,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -212,8 +182,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Text(
                               'La langue que tu parles, utilisée pour la '
                               'traduction automatique et la voix.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: context.ecMuted,
                               ),
                             ),
                           ],
@@ -221,110 +192,87 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       child: Column(
                         children: [
-                          AuthPrimaryButton(
+                          EasyChatPillButton(
                             label: 'Continuer',
                             onPressed: _continue,
                           ),
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
+                          const SizedBox(height: 10),
+                          EasyChatPillButton(
+                            label:
+                                _signingOut ? 'Déconnexion…' : 'Se déconnecter',
+                            primary: false,
+                            loading: _signingOut,
                             onPressed: _signingOut ? null : _signOut,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: scheme.error,
-                              side: BorderSide(
-                                color: scheme.error.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            icon: const Icon(Icons.logout_rounded, size: 18),
-                            label: Text(
-                              _signingOut ? 'Déconnexion…' : 'Se déconnecter',
-                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
-                );
-              },
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.initials, required this.onTap});
+  const _Avatar({
+    required this.initials,
+    required this.onTap,
+    this.photoUrl,
+  });
 
   final String initials;
+  final String? photoUrl;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Center(
-      child: SizedBox(
-        width: 120,
-        height: 120,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 108,
-              height: 108,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.primaryContainer,
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                ),
+      child: Column(
+        children: [
+          EasyChatAvatar(
+            label: initials,
+            size: 104,
+            fontSize: 32,
+            photoUrl: photoUrl,
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            button: true,
+            label: 'Changer la photo de profil',
+            child: Material(
+              color: context.ecSurface,
+              shape: CircleBorder(
+                side: BorderSide(color: context.ecBorder),
               ),
-              alignment: Alignment.center,
-              child: Text(
-                initials,
-                style: TextStyle(
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
-                  color: scheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: Semantics(
-                button: true,
-                label: 'Changer la photo de profil',
-                child: Material(
-                  color: scheme.primary,
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.all(9),
-                      child: Icon(
-                        Icons.photo_camera_outlined,
-                        size: 18,
-                        color: scheme.onPrimary,
-                      ),
-                    ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.camera_alt_outlined,
+                    size: 20,
+                    color: context.ecText,
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Champ informatif non éditable, au rendu des champs de la maquette.
 class _InfoField extends StatelessWidget {
   const _InfoField({
     required this.icon,
@@ -338,21 +286,11 @@ class _InfoField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color:
-            theme.inputDecorationTheme.fillColor ?? scheme.surfaceContainerLow,
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.45),
-        ),
-      ),
+    return EasyChatCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+          Icon(icon, size: 22, color: context.ecMuted),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -360,17 +298,17 @@ class _InfoField extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: TextStyle(fontSize: 12, color: context.ecMuted),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value.isEmpty ? '—' : value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: scheme.onSurface,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.ecText,
                   ),
                 ),
               ],

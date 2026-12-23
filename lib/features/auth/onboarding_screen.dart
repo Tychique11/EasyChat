@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/routes.dart';
+import 'package:easy_chat/theme/app_theme.dart';
+import 'package:easy_chat/theme/easy_chat_chrome.dart';
 
-/// Présentation des 3 fonctions principales d'EasyChat.
+/// Présentation des 3 fonctions principales d'EasyChat (maquettes HTML clair & sombre).
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -41,9 +44,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
+    final isDark = context.isDarkMode;
 
     final pages = <_OnboardingPage>[
       _OnboardingPage(
@@ -60,111 +61,105 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     ];
 
-    return Scaffold(
-      backgroundColor: scheme.surface,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                  child: Row(
-                    children: <Widget>[
-                      const Spacer(),
-                      TextButton(
-                        onPressed: _finish,
-                        child: Text(
-                          strings.skip,
-                          style: TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: context.ecOnboardingBg,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                child: Column(
+                  children: <Widget>[
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        height: 44,
+                        child: TextButton(
+                          onPressed: _finish,
+                          style: TextButton.styleFrom(
+                            foregroundColor: context.ecMuted,
+                            textStyle: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          child: Text(strings.skip),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _pageController,
+                        itemCount: pages.length,
+                        onPageChanged: (value) => setState(() => _page = value),
+                        itemBuilder: (context, index) {
+                          final page = pages[index];
+                          return Column(
+                            children: <Widget>[
+                              Expanded(
+                                child: Center(
+                                  child: _PageVisual(index: index),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                page.title,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.ecText,
+                                  letterSpacing: -0.5,
+                                  height: 1.15,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                page.subtitle,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  color: context.ecMuted,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    _PageDots(count: pages.length, index: _page),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: Material(
+                        color: context.ecPrimary,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _next,
+                          child: Center(
+                            child: Text(
+                              _isLast ? strings.getStarted : strings.next,
+                              style: TextStyle(
+                                color: context.ecOnPrimary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: PageView.builder(
-                    controller: _pageController,
-                    itemCount: pages.length,
-                    onPageChanged: (value) => setState(() => _page = value),
-                    itemBuilder: (context, index) {
-                      final page = pages[index];
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final height = (constraints.maxHeight * 0.68)
-                                      .clamp(220.0, 390.0);
-                                  return Center(
-                                    child: _PageVisual(
-                                      index: index,
-                                      height: height,
-                                      dark: dark,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              page.title,
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              page.subtitle,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontSize: 15,
-                                height: 1.45,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                _PageDots(count: pages.length, index: _page),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: FilledButton(
-                      onPressed: _next,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: dark
-                            ? const Color(0xFFF5F6F7)
-                            : const Color(0xFF2451D6),
-                        foregroundColor: dark
-                            ? const Color(0xFF111827)
-                            : const Color(0xFFFFFFFF),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(16)),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      child: Text(_isLast ? strings.getStarted : strings.next),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -174,255 +169,203 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 class _PageVisual extends StatelessWidget {
-  const _PageVisual({
-    required this.index,
-    required this.height,
-    required this.dark,
-  });
+  const _PageVisual({required this.index});
 
   final int index;
-  final double height;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final primary = dark ? const Color(0xFFF5F6F7) : const Color(0xFF2451D6);
-    final card = dark ? const Color(0xFF1F2228) : const Color(0xFFFFFFFF);
-    final border = dark ? const Color(0xFF343840) : const Color(0xFFE2E6EF);
-
-    final illustration = switch (index) {
-      0 => _ChatIllustration(primary: primary, card: card, border: border),
-      1 => _VoiceIllustration(primary: primary, card: card, border: border),
-      _ => _CallIllustration(primary: primary, card: card, border: border),
+    final child = switch (index) {
+      0 => const _ChatIllustration(),
+      1 => const _VoiceIllustration(),
+      _ => const _CallIllustration(),
     };
 
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: illustration,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final targetMinHeight = constraints.maxHeight >= 320 ? 320.0 : 0.0;
+        final card = Container(
+          width: double.infinity,
+          constraints: BoxConstraints(
+            maxWidth: 390,
+            minHeight: targetMinHeight,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          decoration: BoxDecoration(
+            color: context.ecOnboardingCard,
+            borderRadius: BorderRadius.circular(36),
+            border: Border.all(color: context.ecBorder, width: 1),
+          ),
+          child: child,
+        );
+
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: constraints.maxWidth.clamp(0.0, 390.0),
+            child: card,
+          ),
+        );
+      },
     );
   }
 }
 
 class _ChatIllustration extends StatelessWidget {
-  const _ChatIllustration({
-    required this.primary,
-    required this.card,
-    required this.border,
-  });
-
-  final Color primary;
-  final Color card;
-  final Color border;
+  const _ChatIllustration();
 
   @override
   Widget build(BuildContext context) {
-    return _IllustrationCard(
-      card: card,
-      border: border,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Align(
-            alignment: Alignment.centerRight,
-            child: _Bubble(
-              text: 'Salut ! Ça va ?',
-              color: primary,
-              foreground: card,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _Bubble(
-              text: 'Hi! How are you?',
-              color: card,
-              foreground: primary,
-              border: border,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: _Bubble(
-              text: '¡Hola! ¿Qué tal?',
-              color: primary,
-              foreground: card,
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Align(
+          alignment: Alignment.centerRight,
+          child: _Bubble(text: 'Salut ! Ça va ?', outgoing: true),
+        ),
+        const SizedBox(height: 14),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: _Bubble(text: 'Hi! How are you?', outgoing: false),
+        ),
+        const SizedBox(height: 14),
+        const Align(
+          alignment: Alignment.centerRight,
+          child: _Bubble(text: '¡Hola! ¿Qué tal?', outgoing: true),
+        ),
+      ],
     );
   }
 }
 
 class _VoiceIllustration extends StatelessWidget {
-  const _VoiceIllustration({
-    required this.primary,
-    required this.card,
-    required this.border,
-  });
-
-  final Color primary;
-  final Color card;
-  final Color border;
+  const _VoiceIllustration();
 
   @override
   Widget build(BuildContext context) {
-    return _IllustrationCard(
-      card: card,
-      border: border,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 240),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: border),
+              color: context.ecOnboardingBg,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: context.ecBorder, width: 1),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(Icons.graphic_eq_rounded, color: primary, size: 26),
-                const SizedBox(width: 8),
-                const Expanded(child: _Waveform()),
-                const SizedBox(width: 8),
-                Text('0:07', style: TextStyle(color: primary, fontSize: 12)),
+                SizedBox(
+                  width: 130,
+                  child: EasyChatWaveform(
+                    color: context.ecText,
+                    height: 28,
+                    bars: const [
+                      0.42, 0.78, 0.50, 0.92, 0.64, 0.28,
+                      0.82, 0.56, 0.96, 0.62, 0.42, 0.72, 0.28,
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '0:07',
+                  style: TextStyle(color: context.ecText, fontSize: 13),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: _Bubble(
-              text: "« J'arriver dans cinq minutes.",
-              color: primary,
-              foreground: card,
-              maxWidth: 220,
-            ),
+        ),
+        const SizedBox(height: 14),
+        const Align(
+          alignment: Alignment.centerRight,
+          child: _Bubble(
+            text: "« J'arrive dans cinq minutes. »",
+            outgoing: true,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _CallIllustration extends StatelessWidget {
-  const _CallIllustration({
-    required this.primary,
-    required this.card,
-    required this.border,
-  });
-
-  final Color primary;
-  final Color card;
-  final Color border;
+  const _CallIllustration();
 
   @override
   Widget build(BuildContext context) {
-    return _IllustrationCard(
-      card: card,
-      border: border,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              _LanguageBadge(label: 'AW', primary: primary, border: border),
-              const SizedBox(width: 16),
-              Text('•••', style: TextStyle(color: primary)),
-              const SizedBox(width: 16),
-              _LanguageBadge(label: 'KO', primary: primary, border: border),
+              const _LanguageBadge(label: 'AW'),
+              Text(
+                '···',
+                style: TextStyle(
+                  color: context.ecText,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 3,
+                ),
+              ),
+              const _LanguageBadge(label: 'KO'),
             ],
           ),
-          const SizedBox(height: 8),
-          _Bubble(
-            text: 'I miss you all.',
-            color: card,
-            foreground: primary,
-            border: border,
-            maxWidth: 220,
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: _Bubble(
-              text: 'Vous me manquez tous.',
-              color: card,
-              foreground: primary,
-              border: border,
-              maxWidth: 230,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IllustrationCard extends StatelessWidget {
-  const _IllustrationCard({
-    required this.card,
-    required this.border,
-    required this.child,
-  });
-
-  final Color card;
-  final Color border;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(maxWidth: 390),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: card,
-        borderRadius: BorderRadius.circular(34),
-        border: Border.all(color: border),
-      ),
-      child: child,
+        ),
+        const SizedBox(height: 14),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: _Bubble(text: 'I miss you all.', outgoing: false),
+        ),
+        const SizedBox(height: 14),
+        const Align(
+          alignment: Alignment.centerRight,
+          child: _Bubble(text: 'Vous me manquez tous.', outgoing: true),
+        ),
+      ],
     );
   }
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({
-    required this.text,
-    required this.color,
-    required this.foreground,
-    this.border,
-    this.maxWidth = 180,
-  });
+  const _Bubble({required this.text, required this.outgoing});
 
   final String text;
-  final Color color;
-  final Color foreground;
-  final Color? border;
-  final double maxWidth;
+  final bool outgoing;
 
   @override
   Widget build(BuildContext context) {
+    final bg = outgoing ? context.ecPrimary : context.ecOnboardingBg;
+    final fg = outgoing ? context.ecOnPrimary : context.ecText;
+
     return Container(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      constraints: const BoxConstraints(maxWidth: 240),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(18),
-        border: border == null ? null : Border.all(color: border!),
+        color: bg,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: context.ecBorder, width: 1),
       ),
       child: Text(
         text,
         style: TextStyle(
-          color: foreground,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+          color: fg,
+          fontSize: 17,
+          fontWeight: FontWeight.w400,
+          height: 1.3,
         ),
       ),
     );
@@ -430,59 +373,29 @@ class _Bubble extends StatelessWidget {
 }
 
 class _LanguageBadge extends StatelessWidget {
-  const _LanguageBadge({
-    required this.label,
-    required this.primary,
-    required this.border,
-  });
+  const _LanguageBadge({required this.label});
 
   final String label;
-  final Color primary;
-  final Color border;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 76,
-      height: 76,
+      width: 88,
+      height: 88,
       alignment: Alignment.center,
       decoration: BoxDecoration(
+        color: context.ecOnboardingBg,
         shape: BoxShape.circle,
-        border: Border.all(color: primary, width: 2),
+        border: Border.all(color: context.ecPrimary, width: 2),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: primary,
-          fontWeight: FontWeight.w800,
-          fontSize: 18,
+          color: context.ecText,
+          fontWeight: FontWeight.w700,
+          fontSize: 24,
         ),
       ),
-    );
-  }
-}
-
-class _Waveform extends StatelessWidget {
-  const _Waveform();
-
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-    final heights = <double>[18, 24, 14, 30, 16, 22, 28, 12, 24, 18, 26, 16];
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: heights
-          .map(
-            (height) => Container(
-              width: 3,
-              height: height,
-              decoration: BoxDecoration(
-                color: primary,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          )
-          .toList(growable: false),
     );
   }
 }
@@ -495,7 +408,6 @@ class _PageDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List<Widget>.generate(count, (position) {
@@ -504,12 +416,10 @@ class _PageDots extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           margin: const EdgeInsets.symmetric(horizontal: 4),
-          width: active ? 26 : 8,
+          width: active ? 24 : 8,
           height: 8,
           decoration: BoxDecoration(
-            color: active
-                ? scheme.primary
-                : scheme.onSurfaceVariant.withValues(alpha: 0.3),
+            color: active ? context.ecPrimary : context.ecDotInactive,
             borderRadius: const BorderRadius.all(Radius.circular(4)),
           ),
         );

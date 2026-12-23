@@ -11,20 +11,24 @@ void main() {
   Widget buildApp() =>
       MaterialApp(home: ConversationsScreen(viewer: SampleData.me));
 
-  testWidgets('la liste affiche les personnes et le champ de recherche', (
+  testWidgets('la liste affiche les personnes et le bouton de recherche', (
     tester,
   ) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('EasyChat'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Messages'), findsOneWidget);
+    expect(find.text('Nouveau'), findsOneWidget);
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
     expect(find.text('Bradley Hounkpe'), findsOneWidget);
     expect(find.text('Mouchfiq Atchade'), findsOneWidget);
   });
 
   testWidgets('la recherche filtre les personnes par nom', (tester) async {
     await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.search_rounded));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'mirabelle');

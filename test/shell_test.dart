@@ -18,15 +18,15 @@ void main() {
     );
 
     expect(find.text('ecran-messages'), findsOneWidget);
-    expect(find.text('Messages'), findsWidgets);
-    expect(find.text('Appels'), findsWidgets);
-    expect(find.text('Paramètres'), findsWidgets);
+    expect(find.bySemanticsLabel('Messages'), findsOneWidget);
+    expect(find.bySemanticsLabel('Appels'), findsOneWidget);
+    expect(find.bySemanticsLabel('Paramètres'), findsOneWidget);
 
-    await tester.tap(find.text('Appels').last);
+    await tester.tap(find.bySemanticsLabel('Appels'));
     await tester.pumpAndSettle();
     expect(find.text('ecran-appels'), findsOneWidget);
 
-    await tester.tap(find.text('Paramètres').last);
+    await tester.tap(find.bySemanticsLabel('Paramètres'));
     await tester.pumpAndSettle();
     expect(find.text('ecran-settings'), findsOneWidget);
   });

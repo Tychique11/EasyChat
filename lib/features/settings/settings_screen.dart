@@ -7,12 +7,13 @@ import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/profile/initials.dart';
 import 'package:easy_chat/features/profile/language_controller.dart';
-import 'package:easy_chat/features/profile/language_picker.dart';
 import 'package:easy_chat/features/profile/provider_utils.dart';
 import 'package:easy_chat/features/settings/theme_controller.dart';
 import 'package:easy_chat/models/app_user.dart';
+import 'package:easy_chat/theme/app_theme.dart';
+import 'package:easy_chat/theme/easy_chat_chrome.dart';
 
-/// Onglet Paramètres (style Messenger) : photo profil, infos perso, langue.
+/// Onglet Paramètres fidèle aux maquettes HTML Paramètres (clair & sombre).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
@@ -120,136 +121,96 @@ class _SettingsBodyState extends State<_SettingsBody> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final themeController = _theme;
     final languageController = _language;
     if (themeController == null || languageController == null) {
       return const Scaffold(body: SizedBox.shrink());
     }
-    return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _merged,
-          builder: (context, _) {
-            final user = languageController.user ?? SampleData.me;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                Text(
-                  strings.settings,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Center(
-                  child: Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 44,
-                        backgroundColor: scheme.primaryContainer,
-                        backgroundImage:
-                            (user.photoUrl != null && user.photoUrl!.isNotEmpty)
-                            ? ResizeImage(
-                                NetworkImage(user.photoUrl!),
-                                width: 160,
-                                height: 160,
-                                policy: ResizeImagePolicy.fit,
-                              )
-                            : null,
-                        child: (user.photoUrl == null || user.photoUrl!.isEmpty)
-                            ? Text(
-                                initialsFor(user.name),
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: scheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              )
-                            : null,
+
+    return EasyChatHeaderSheet(
+      header: Align(
+        alignment: Alignment.centerLeft,
+        child: EasyChatHeaderTitle(title: strings.settings),
+      ),
+      child: ListenableBuilder(
+        listenable: _merged,
+        builder: (context, _) {
+          final user = languageController.user ?? SampleData.me;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+            children: [
+              Center(
+                child: Column(
+                  children: [
+                    GestureDetector(
+                      onTap: () => _showPhotoSheet(context),
+                      child: EasyChatAvatar(
+                        label: initialsFor(user.name),
+                        size: 96,
+                        fontSize: 28,
+                        photoUrl: user.photoUrl,
                       ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: InkWell(
-                          onTap: () => _showPhotoSheet(context),
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.camera_alt_rounded,
-                              size: 16,
-                              color: scheme.onPrimary,
-                            ),
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      user.name,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: context.ecText,
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: Text(
-                    user.name,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
                     ),
-                  ),
-                ),
-                Center(
-                  child: Text(
-                    user.email,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    const SizedBox(height: 2),
+                    Text(
+                      user.email,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: context.ecMuted,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 24),
-                _tile(
-                  context,
-                  icon: Icons.person_outline_rounded,
-                  title: strings.personalInfo,
-                  subtitle: strings.personalInfoSubtitle,
-                  onTap: () => _openPersonalInfo(user, languageController),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.language_rounded,
-                  title: strings.languageLabel,
-                  subtitle: languageController.language.displayName,
-                  onTap: () => _openLanguage(languageController),
-                ),
-                _tile(
-                  context,
-                  icon: Icons.palette_outlined,
-                  title: strings.theme,
-                  subtitle: switch (themeController.mode) {
-                    ThemeMode.system => strings.system,
-                    ThemeMode.light => strings.light,
-                    ThemeMode.dark => strings.dark,
-                  },
-                  onTap: () => _showThemeSheet(context, themeController),
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: _signingOut ? null : _signOut,
-                  icon: _signingOut
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.logout_rounded, size: 18),
-                  label: Text(strings.signOut),
-                ),
-              ],
-            );
-          },
-        ),
+              ),
+              const SizedBox(height: 16),
+              _tile(
+                context,
+                icon: Icons.person_outline_rounded,
+                title: strings.personalInfo,
+                subtitle: strings.personalInfoSubtitle,
+                onTap: () => _openPersonalInfo(user, languageController),
+              ),
+              const SizedBox(height: 12),
+              _tile(
+                context,
+                icon: Icons.language_rounded,
+                title: strings.languageLabel,
+                subtitle: languageController.language.displayName,
+                onTap: () => _openLanguage(languageController),
+              ),
+              const SizedBox(height: 12),
+              _tile(
+                context,
+                icon: Icons.wb_sunny_outlined,
+                title: strings.theme,
+                subtitle: switch (themeController.mode) {
+                  ThemeMode.system => strings.system,
+                  ThemeMode.light => strings.light,
+                  ThemeMode.dark => strings.dark,
+                },
+                onTap: () => _showThemeSheet(context, themeController),
+              ),
+              const SizedBox(height: 12),
+              EasyChatPillButton(
+                label: strings.signOut,
+                primary: false,
+                loading: _signingOut,
+                onPressed: _signingOut ? null : _signOut,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -261,29 +222,45 @@ class _SettingsBodyState extends State<_SettingsBody> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
-        ),
-        child: ListTile(
-          dense: true,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+    return EasyChatCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 24, color: context.ecText),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: context.ecText,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: context.ecMuted,
+                  ),
+                ),
+              ],
+            ),
           ),
-          leading: Icon(icon, size: 22, color: scheme.primary),
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          Text(
+            '›',
+            style: TextStyle(
+              fontSize: 22,
+              color: context.ecMuted,
+              height: 1,
+            ),
           ),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: onTap,
-        ),
+        ],
       ),
     );
   }
@@ -300,13 +277,18 @@ class _SettingsBodyState extends State<_SettingsBody> {
             children: [
               Text(
                 strings.changePhoto,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
+                  color: ctx.ecText,
                 ),
               ),
               const SizedBox(height: 8),
-              Text(strings.photoSoonLong, textAlign: TextAlign.center),
+              Text(
+                strings.photoSoonLong,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: ctx.ecMuted),
+              ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -324,34 +306,68 @@ class _SettingsBodyState extends State<_SettingsBody> {
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            for (final m in [ThemeMode.system, ThemeMode.light, ThemeMode.dark])
-              ListTile(
-                leading: Icon(
-                  m == ThemeMode.system
-                      ? Icons.brightness_auto_rounded
-                      : m == ThemeMode.light
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final m in [
+                ThemeMode.system,
+                ThemeMode.light,
+                ThemeMode.dark,
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: EasyChatCard(
+                    onTap: () {
+                      controller.setMode(m);
+                      Navigator.pop(ctx);
+                    },
+                    borderRadius: 16,
+                    borderColor:
+                        controller.mode == m ? ctx.ecPrimary : ctx.ecBorder,
+                    borderWidth: controller.mode == m ? 2 : 1,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: SizedBox(
+                      height: 52,
+                      child: Row(
+                        children: [
+                          Icon(
+                            m == ThemeMode.system
+                                ? Icons.brightness_auto_rounded
+                                : m == ThemeMode.light
+                                ? Icons.light_mode_outlined
+                                : Icons.dark_mode_outlined,
+                            color: ctx.ecText,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              switch (m) {
+                                ThemeMode.system => strings.system,
+                                ThemeMode.light => strings.light,
+                                ThemeMode.dark => strings.dark,
+                              },
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: ctx.ecText,
+                              ),
+                            ),
+                          ),
+                          if (controller.mode == m)
+                            Icon(
+                              Icons.check_rounded,
+                              color: ctx.ecText,
+                              size: 20,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                title: Text(switch (m) {
-                  ThemeMode.system => strings.system,
-                  ThemeMode.light => strings.light,
-                  ThemeMode.dark => strings.dark,
-                }),
-                trailing: controller.mode == m
-                    ? const Icon(Icons.check_rounded)
-                    : null,
-                onTap: () {
-                  controller.setMode(m);
-                  Navigator.pop(ctx);
-                },
-              ),
-            const SizedBox(height: 8),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -378,25 +394,56 @@ class _PersonalInfoPage extends StatelessWidget {
     String fmtDate(DateTime? d) => d == null
         ? 'Non renseigné'
         : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-    return Scaffold(
-      appBar: AppBar(title: const Text('Informations personnelles')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+
+    Widget infoCard(String label, String value) => EasyChatCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 13, color: context.ecMuted),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.ecText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+    return EasyChatHeaderSheet(
+      header: Align(
+        alignment: Alignment.centerLeft,
+        child: EasyChatHeaderTitle(
+          title: 'Informations personnelles',
+          showBack: true,
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
         children: [
-          ListTile(title: const Text('Nom'), subtitle: Text(user.name)),
-          ListTile(title: const Text('Email'), subtitle: Text(user.email)),
-          ListTile(
-            title: const Text('Sexe'),
-            subtitle: Text(_genderLabel(user.gender)),
-          ),
-          ListTile(
-            title: const Text('Date de naissance'),
-            subtitle: Text(fmtDate(user.birthDate)),
-          ),
+          infoCard('Nom', user.name),
           const SizedBox(height: 12),
+          infoCard('Email', user.email),
+          const SizedBox(height: 12),
+          infoCard('Sexe', _genderLabel(user.gender)),
+          const SizedBox(height: 12),
+          infoCard('Date de naissance', fmtDate(user.birthDate)),
+          const SizedBox(height: 16),
           Text(
             'La modification complète du profil sera disponible prochainement.',
-            style: Theme.of(context).textTheme.bodySmall,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: context.ecMuted),
           ),
         ],
       ),
@@ -407,30 +454,63 @@ class _PersonalInfoPage extends StatelessWidget {
 class _LanguagePage extends StatelessWidget {
   const _LanguagePage({required this.languageController});
   final LanguageController languageController;
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Langue')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Choisis ta langue. Elle sera utilisée pour la traduction et les appels.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            ListenableBuilder(
-              listenable: languageController,
-              builder: (context, _) => LanguagePicker(
-                value: languageController.language,
-                onChanged: languageController.setLanguage,
-                label: 'Langue',
-              ),
-            ),
-          ],
+    return EasyChatHeaderSheet(
+      header: Align(
+        alignment: Alignment.centerLeft,
+        child: EasyChatHeaderTitle(
+          title: 'Langue',
+          subtitle: 'Pour la traduction et les appels',
+          showBack: true,
+          onBack: () => Navigator.of(context).maybePop(),
         ),
+      ),
+      child: ListenableBuilder(
+        listenable: languageController,
+        builder: (context, _) {
+          final current = languageController.language;
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            itemCount: AppLanguage.values.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final lang = AppLanguage.values[index];
+              final selected = lang == current;
+              return EasyChatCard(
+                onTap: () => languageController.setLanguage(lang),
+                borderRadius: 16,
+                borderColor:
+                    selected ? context.ecPrimary : context.ecBorder,
+                borderWidth: selected ? 2 : 1,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        lang.displayName,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: context.ecText,
+                        ),
+                      ),
+                      if (selected)
+                        Icon(
+                          Icons.check_rounded,
+                          color: context.ecText,
+                          size: 20,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

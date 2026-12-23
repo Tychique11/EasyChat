@@ -10,11 +10,15 @@ import 'package:easy_chat/features/profile/provider_utils.dart';
 import 'package:easy_chat/models/app_user.dart';
 import 'package:easy_chat/models/chat_message.dart';
 import 'package:easy_chat/services/translation/translation_service.dart';
-import 'package:easy_chat/services/voice/voice_service.dart';
-import 'package:easy_chat/services/voice/local_audio_recorder.dart';
 import 'package:easy_chat/services/voice/firebase_live_transcription_service.dart';
+import 'package:easy_chat/services/voice/local_audio_recorder.dart';
+import 'package:easy_chat/services/voice/voice_service.dart';
+import 'package:easy_chat/theme/app_theme.dart';
+import 'package:easy_chat/theme/easy_chat_chrome.dart';
 import 'chat_service.dart';
 
+/// Écran de discussion & enregistrement vocal fidèle aux maquettes HTML
+/// Discussion et Vocal (clair & sombre).
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final AppUser? viewer;
@@ -61,6 +65,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final Set<String> _pendingTranslations = <String>{};
 
   bool _starting = false;
+  bool _hasText = false;
+  bool _sendAsVoice = true;
   Offset? _pressOrigin;
   final LocalAudioRecorder _localAudioRecorder = LocalAudioRecorder();
   final FirebaseLiveTranscriptionService _liveTranscription =
@@ -120,6 +126,14 @@ class _ChatScreenState extends State<ChatScreen> {
     _chatService.resetMessagesPagination();
     _translation = widget.translation;
     _voice = widget.voiceService;
+    _controller.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    final nonEmpty = _controller.text.trim().isNotEmpty;
+    if (nonEmpty != _hasText && mounted) {
+      setState(() => _hasText = nonEmpty);
+    }
   }
 
   @override
@@ -129,13 +143,12 @@ class _ChatScreenState extends State<ChatScreen> {
         widget.translation ??
         maybeRead<TranslationService>(context) ??
         TranslationService();
-    // Ne pas lire `_chatService.translation` ici : certains fakes de test
-    // n'implémentent pas ce getter optionnel.
     _voice ??= widget.voiceService ?? maybeRead<VoiceService>(context);
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onTextChanged);
     unawaited(_liveTranscriptSub?.cancel());
     unawaited(_localDurationSub?.cancel());
     unawaited(_liveErrorSub?.cancel());
@@ -191,7 +204,7 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  Future<void> _sendMessage() async {
+  Future<void> _sendMessage({MessageType type = MessageType.text}) async {
     final text = _controller.text.trim();
     if (text.isEmpty) {
       return;
@@ -207,7 +220,7 @@ class _ChatScreenState extends State<ChatScreen> {
       originalText: text,
       originalLang: currentUser.preferredLang,
       targetLang: currentUser.preferredLang.other,
-      type: MessageType.text,
+      type: type,
       createdAt: DateTime.now(),
     );
 
@@ -215,7 +228,10 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottom();
   }
 
-  Future<void> _sendVoiceTranscript(String text) async {
+  Future<void> _sendVoiceTranscript(
+    String text, {
+    MessageType type = MessageType.voice,
+  }) async {
     final cleaned = text.trim();
     if (cleaned.isEmpty) return;
     final message = ChatMessage(
@@ -226,7 +242,7 @@ class _ChatScreenState extends State<ChatScreen> {
       originalText: cleaned,
       originalLang: currentUser.preferredLang,
       targetLang: currentUser.preferredLang.other,
-      type: MessageType.voice,
+      type: type,
       createdAt: DateTime.now(),
     );
     await _chatService.sendMessage(message);
@@ -254,6 +270,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _localVoiceSession = session;
       _localLocked = false;
       _localPaused = false;
+      _sendAsVoice = true;
       _localElapsed = Duration.zero;
 
       await _liveTranscriptSub?.cancel();
@@ -316,15 +333,20 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _sendLocalRecording() async {
     final strings = AppStrings.of(context);
+    final sendType = _sendAsVoice ? MessageType.voice : MessageType.text;
     await _liveTranscription.disconnect();
     final path = await _localAudioRecorder.stop();
+    final draft = _controller.text.trim();
+    _controller.clear();
     await _cleanupLocalRecording();
     if (path == null) {
       if (mounted) _snack(strings.noSpeechDetected);
       return;
     }
-    final draft = _controller.text.trim();
-    await _sendVoiceTranscript(draft.isNotEmpty ? draft : strings.voicePost);
+    await _sendVoiceTranscript(
+      draft.isNotEmpty ? draft : strings.voicePost,
+      type: sendType,
+    );
   }
 
   Future<void> _cancelLocalRecording() async {
@@ -424,167 +446,242 @@ class _ChatScreenState extends State<ChatScreen> {
     AppStrings strings,
   ) {
     final isMine = message.senderId == currentUser.id;
-    final scheme = Theme.of(context).colorScheme;
-    final bgColor = isMine ? scheme.primary : scheme.surfaceContainerHighest;
-    final fgColor = isMine ? scheme.onPrimary : scheme.onSurface;
+    final bgColor = isMine ? context.ecPrimary : context.ecSurface;
+    final fgColor = isMine ? context.ecOnPrimary : context.ecText;
     final key = '${message.id}:${strings.language.code}';
     final showTranslation = _expandedTranslations.contains(key);
     final translated = _translationCache[key];
     final showTranscript = _expandedTranscripts.contains(message.id);
+    final isVoice = message.type == MessageType.voice;
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 320),
+        constraints: BoxConstraints(maxWidth: isMine ? 280 : 290),
         child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
+            border: isMine
+                ? null
+                : Border.all(color: context.ecBorder, width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                message.senderName,
-                style: TextStyle(
-                  color: fgColor.withValues(alpha: 0.78),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                message.originalText,
-                style: TextStyle(color: fgColor, fontSize: 15),
-              ),
-              if (showTranslation) ...[
-                const SizedBox(height: 8),
-                Divider(height: 1, color: fgColor.withValues(alpha: 0.2)),
-                const SizedBox(height: 6),
-                Text(
-                  strings.translatedInto,
-                  style: TextStyle(
-                    color: fgColor.withValues(alpha: 0.7),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                if (translated == null && _pendingTranslations.contains(key))
-                  SizedBox(
-                    height: 16,
-                    width: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: fgColor,
+              if (isVoice) ...[
+                Row(
+                  children: [
+                    Material(
+                      color: isMine ? context.ecOnPrimary : context.ecPrimary,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => unawaited(_handleSpeak(message)),
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Icon(
+                            Icons.play_arrow_rounded,
+                            size: 24,
+                            color: isMine
+                                ? context.ecPrimary
+                                : context.ecOnPrimary,
+                          ),
+                        ),
+                      ),
                     ),
-                  )
-                else
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: EasyChatWaveform(
+                        color: isMine
+                            ? fgColor.withValues(alpha: 0.78)
+                            : context.ecMuted,
+                        height: 28,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '0:14',
+                      style: TextStyle(fontSize: 12, color: fgColor),
+                    ),
+                  ],
+                ),
+                if (showTranscript) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    message.originalText,
+                    style: TextStyle(
+                      color: fgColor,
+                      fontSize: 14,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+                if (showTranslation) ...[
+                  const SizedBox(height: 8),
                   Text(
                     translated ?? message.displayText,
                     style: TextStyle(
                       color: fgColor,
                       fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-              ],
-              if (message.type == MessageType.voice && showTranscript) ...[
-                const SizedBox(height: 6),
-                Text(
-                  '${strings.transcriptionLabel} ${message.originalText}',
-                  style: TextStyle(
-                    color: fgColor.withValues(alpha: 0.85),
-                    fontSize: 12,
+                  Text(
+                    strings.translatedInto,
+                    style: TextStyle(
+                      color: isMine
+                          ? fgColor.withValues(alpha: 0.78)
+                          : context.ecMuted,
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 6),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (message.type == MessageType.voice)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: InkWell(
-                        onTap: () => _toggleTranscript(message.id),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 3,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.closed_caption_outlined,
-                                size: 15,
-                                color: fgColor.withValues(alpha: 0.9),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                strings.transcribe,
-                                style: TextStyle(
-                                  color: fgColor.withValues(alpha: 0.95),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                ],
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: Material(
+                    color: isMine
+                        ? fgColor.withValues(alpha: 0.16)
+                        : context.ecSoft,
+                    shape: StadiumBorder(
+                      side: isMine
+                          ? BorderSide.none
+                          : BorderSide(color: context.ecBorder),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => unawaited(_toggleTranslation(message)),
+                      child: Center(
+                        child: Text(
+                          showTranslation
+                              ? strings.hideTranslation
+                              : strings.translate,
+                          style: TextStyle(
+                            color: isMine ? fgColor : context.ecOnSoft,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                     ),
-                  InkWell(
-                    onTap: () => unawaited(_toggleTranslation(message)),
-                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: InkWell(
+                    onTap: () => _toggleTranscript(message.id),
+                    borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
+                        horizontal: 4,
+                        vertical: 2,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.translate,
-                            size: 15,
-                            color: fgColor.withValues(alpha: 0.9),
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            showTranslation
-                                ? strings.hideTranslation
-                                : strings.translate,
-                            style: TextStyle(
-                              color: fgColor.withValues(alpha: 0.95),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        strings.transcribe,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isMine
+                              ? fgColor.withValues(alpha: 0.8)
+                              : context.ecMuted,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => unawaited(_handleSpeak(message)),
-                    icon: Icon(
-                      Icons.volume_up_rounded,
-                      size: 17,
-                      color: fgColor.withValues(alpha: 0.9),
-                    ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    tooltip: strings.listenAloud,
-                    visualDensity: VisualDensity.compact,
+                ),
+              ] else ...[
+                Text(
+                  message.originalText,
+                  style: TextStyle(
+                    color: fgColor,
+                    fontSize: 15,
+                    height: 1.4,
                   ),
+                ),
+                if (showTranslation) ...[
+                  const SizedBox(height: 8),
+                  if (translated == null && _pendingTranslations.contains(key))
+                    SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: fgColor,
+                      ),
+                    )
+                  else ...[
+                    Text(
+                      translated ?? message.displayText,
+                      style: TextStyle(
+                        color: fgColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      strings.translatedInto,
+                      style: TextStyle(
+                        color: isMine
+                            ? fgColor.withValues(alpha: 0.78)
+                            : context.ecMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ],
-              ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () => unawaited(_toggleTranslation(message)),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 2,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          showTranslation
+                              ? strings.hideTranslation
+                              : strings.translate,
+                          style: TextStyle(
+                            color: isMine
+                                ? fgColor.withValues(alpha: 0.85)
+                                : context.ecMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    InkWell(
+                      onTap: () => unawaited(_handleSpeak(message)),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.volume_up_outlined,
+                          size: 15,
+                          color: isMine
+                              ? fgColor.withValues(alpha: 0.85)
+                              : context.ecMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -592,130 +689,236 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildRecordingOverlay(AppStrings strings) {
+  /// Panneau vocal intégré dans la feuille (fidèle aux maquettes HTML Vocal).
+  Widget _buildRecordingPanel(AppStrings strings) {
     final seconds = _localElapsed.inSeconds;
     final clock =
-        '${(seconds ~/ 60).toString().padLeft(2, '0')}:'
-        '${(seconds % 60).toString().padLeft(2, '0')}';
+        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
-    return Positioned.fill(
-      child: ColoredBox(
-        color: Colors.black.withValues(alpha: 0.45),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: const [
-                    BoxShadow(
-                      blurRadius: 18,
-                      color: Colors.black26,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: Colors.redAccent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          clock,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const Spacer(),
-                        Text(
-                          _localLocked
-                              ? strings.recordingLocked
-                              : strings.swipeUpToLock,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Text(
-                        _controller.text.isEmpty
-                            ? strings.holdToRecord
-                            : _controller.text,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        TextButton.icon(
-                          onPressed: () =>
-                              unawaited(_finishRecording(cancelled: true)),
-                          icon: const Icon(Icons.close_rounded),
-                          label: Text(strings.cancel),
-                          style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(
-                              context,
-                            ).colorScheme.error,
-                          ),
-                        ),
-                        if (_localLocked) ...[
-                          IconButton(
-                            tooltip: _localPaused ? 'Reprendre' : 'Pause',
-                            onPressed: () => unawaited(_toggleLocalPause()),
-                            icon: Icon(
-                              _localPaused
-                                  ? Icons.play_arrow_rounded
-                                  : Icons.pause_rounded,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Supprimer',
-                            onPressed: () => unawaited(_cancelLocalRecording()),
-                            icon: const Icon(Icons.delete_outline_rounded),
-                          ),
-                          const Spacer(),
-                          FilledButton.icon(
-                            onPressed: () => unawaited(_sendLocalRecording()),
-                            icon: const Icon(Icons.send_rounded),
-                            label: Text(strings.sendRecording),
-                          ),
-                        ] else
-                          Text(
-                            strings.releaseToSend,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                      ],
-                    ),
-                  ],
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            EasyChatCard(
+              padding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 72),
+                child: Text(
+                  _controller.text.isEmpty
+                      ? (_localLocked
+                            ? strings.recordingLocked
+                            : strings.holdToRecord)
+                      : _controller.text,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.4,
+                    color: _controller.text.isEmpty
+                        ? context.ecMuted
+                        : context.ecText,
+                  ),
                 ),
               ),
             ),
-          ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text(
+                  clock,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.ecText,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: EasyChatWaveform(
+                    color: context.ecPrimary,
+                    height: 28,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SizedBox(
+                  width: 110,
+                  child: EasyChatPillButton(
+                    label: strings.cancel,
+                    primary: false,
+                    onPressed: () =>
+                        unawaited(_finishRecording(cancelled: true)),
+                  ),
+                ),
+                Material(
+                  color: context.ecSurface,
+                  shape: CircleBorder(
+                    side: BorderSide(color: context.ecBorder),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => unawaited(_toggleLocalPause()),
+                    child: SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: Icon(
+                        _localPaused
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_rounded,
+                        size: 24,
+                        color: context.ecText,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: EasyChatPillButton(
+                    label: strings.sendRecording,
+                    primary: true,
+                    onPressed: () => unawaited(_sendLocalRecording()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: EasyChatPillButton(
+                    label: 'En vocal',
+                    primary: _sendAsVoice,
+                    onPressed: () => setState(() => _sendAsVoice = true),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: EasyChatPillButton(
+                    label: 'En texte',
+                    primary: !_sendAsVoice,
+                    onPressed: () => setState(() => _sendAsVoice = false),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComposer(AppStrings strings) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => unawaited(_sendMessage()),
+                style: TextStyle(fontSize: 15, color: context.ecText),
+                decoration: InputDecoration(
+                  hintText: strings.writeMessage,
+                  hintStyle: TextStyle(fontSize: 15, color: context.ecMuted),
+                  filled: true,
+                  fillColor: context.ecSurface,
+                  constraints: const BoxConstraints(minHeight: 52),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide(color: context.ecBorder),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide(color: context.ecBorder),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide(color: context.ecPrimary, width: 1.5),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            if (_hasText)
+              Semantics(
+                button: true,
+                label: strings.send,
+                child: Material(
+                  color: context.ecPrimary,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => unawaited(_sendMessage()),
+                    child: SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: Icon(
+                        Icons.send_rounded,
+                        size: 22,
+                        color: context.ecOnPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else
+              GestureDetector(
+                onLongPressStart: (details) {
+                  _pressOrigin = details.globalPosition;
+                  unawaited(_startRecording());
+                },
+                onLongPressMoveUpdate: (details) {
+                  final origin = _pressOrigin;
+                  if (origin == null || _localLocked) return;
+                  if (details.globalPosition.dy - origin.dy < -55) {
+                    _lockRecording();
+                    return;
+                  }
+                  if (origin.dx - details.globalPosition.dx > 55) {
+                    setState(() => _cancelGesture = true);
+                  } else {
+                    setState(() => _cancelGesture = false);
+                  }
+                },
+                onLongPressEnd: (_) => unawaited(_finishRecording()),
+                onLongPressCancel: () =>
+                    unawaited(_finishRecording(cancelled: true)),
+                onTap: widget.onVoiceInput == null
+                    ? () => _snack(strings.micUnavailable)
+                    : () => unawaited(_legacyVoiceInput()),
+                child: Semantics(
+                  button: true,
+                  label: strings.holdToRecord,
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: context.ecPrimary,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.mic_none_rounded,
+                      size: 24,
+                      color: context.ecOnPrimary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -724,214 +927,123 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
-    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_peerName),
-        actions: [
-          IconButton(
-            tooltip: strings.voiceCall,
-            onPressed: () => Navigator.of(context).pushNamed(
-              AppRoutes.call,
-              arguments: {
-                'callId': ChatService.pairId(currentUser.id, _peerId),
-                'peerId': _peerId,
-                'peerName': _peerName,
-                'isCaller': true,
-              },
-            ),
-            icon: const Icon(Icons.call_outlined),
+    return EasyChatHeaderSheet(
+      header: EasyChatHeaderTitle(
+        title: _peerName,
+        subtitle: _isRecording ? 'Enregistrement en cours' : 'En ligne',
+        showBack: true,
+        backTooltip: strings.back,
+        onBack: () => Navigator.of(context).maybePop(),
+        trailing: EasyChatHeaderCircleButton(
+          icon: Icons.phone_outlined,
+          tooltip: strings.voiceCall,
+          onPressed: () => Navigator.of(context).pushNamed(
+            AppRoutes.call,
+            arguments: {
+              'callId': ChatService.pairId(currentUser.id, _peerId),
+              'peerId': _peerId,
+              'peerName': _peerName,
+              'isCaller': true,
+            },
           ),
-          IconButton(
-            tooltip: strings.settingsTooltip,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.settings),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-        ],
+        ),
       ),
-      body: Stack(
+      child: Column(
         children: [
-          Column(
-            children: [
-              Expanded(
-                child: StreamBuilder<List<ChatMessage>>(
-                  stream: _chatService.watchMessages(_conversationId),
-                  builder: (context, snapshot) {
-                    final liveMessages = snapshot.data ?? const <ChatMessage>[];
-                    final messages = <ChatMessage>[];
-                    final seenMessageIds = <String>{};
-                    for (final message in [
-                      ..._olderMessages,
-                      ...liveMessages,
-                    ]) {
-                      if (seenMessageIds.add(message.id)) {
-                        messages.add(message);
-                      }
-                    }
-                    messages.sort((a, b) {
-                      final left =
-                          a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                      final right =
-                          b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-                      return left.compareTo(right);
-                    });
+          Expanded(
+            child: StreamBuilder<List<ChatMessage>>(
+              stream: _chatService.watchMessages(_conversationId),
+              builder: (context, snapshot) {
+                final liveMessages = snapshot.data ?? const <ChatMessage>[];
+                final messages = <ChatMessage>[];
+                final seenMessageIds = <String>{};
+                for (final message in [..._olderMessages, ...liveMessages]) {
+                  if (seenMessageIds.add(message.id)) {
+                    messages.add(message);
+                  }
+                }
+                messages.sort((a, b) {
+                  final left =
+                      a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+                  final right =
+                      b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+                  return left.compareTo(right);
+                });
 
-                    if (snapshot.connectionState == ConnectionState.waiting &&
-                        messages.isEmpty) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    messages.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-                    if (messages.isEmpty) {
-                      return ListView(
-                        children: [
-                          const SizedBox(height: 120),
-                          Center(child: Text(strings.startChatting)),
-                        ],
-                      );
-                    }
-
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      _scrollToBottom();
-                    });
-
-                    return RefreshIndicator(
-                      onRefresh: () async {
-                        setState(() {});
-                        await Future<void>.delayed(
-                          const Duration(milliseconds: 350),
-                        );
-                      },
-                      child: ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(12),
-                        addAutomaticKeepAlives: false,
-                        itemCount: messages.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Center(
-                                child: _loadingOlder
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : _noMoreOlder
-                                    ? const SizedBox.shrink()
-                                    : TextButton(
-                                        onPressed: () =>
-                                            unawaited(_loadOlderMessages()),
-                                        child: const Text(
-                                          'Messages précédents',
-                                        ),
-                                      ),
-                              ),
-                            );
-                          }
-                          return _buildMessageBubble(
-                            context,
-                            messages[index - 1],
-                            strings,
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-                  child: Row(
+                if (messages.isEmpty) {
+                  return ListView(
                     children: [
-                      GestureDetector(
-                        onLongPressStart: (details) {
-                          _pressOrigin = details.globalPosition;
-                          unawaited(_startRecording());
-                        },
-                        onLongPressMoveUpdate: (details) {
-                          final origin = _pressOrigin;
-                          if (origin == null || _localLocked) return;
-                          if (details.globalPosition.dy - origin.dy < -55) {
-                            _lockRecording();
-                            return;
-                          }
-                          if (origin.dx - details.globalPosition.dx > 55) {
-                            setState(() => _cancelGesture = true);
-                          } else {
-                            setState(() => _cancelGesture = false);
-                          }
-                        },
-                        onLongPressEnd: (_) => unawaited(_finishRecording()),
-                        onLongPressCancel: () =>
-                            unawaited(_finishRecording(cancelled: true)),
-                        onTap: widget.onVoiceInput == null
-                            ? () => _snack(strings.micUnavailable)
-                            : () => unawaited(_legacyVoiceInput()),
-                        child: Semantics(
-                          button: true,
-                          label: strings.holdToRecord,
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: _isRecording
-                                  ? theme.colorScheme.errorContainer
-                                  : null,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              _isRecording
-                                  ? Icons.mic_rounded
-                                  : Icons.mic_none_rounded,
-                              color: _isRecording
-                                  ? theme.colorScheme.onErrorContainer
-                                  : theme.colorScheme.primary,
-                            ),
-                          ),
+                      const SizedBox(height: 100),
+                      Center(
+                        child: Text(
+                          strings.startChatting,
+                          style: TextStyle(color: context.ecMuted),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: TextField(
-                          controller: _controller,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => unawaited(_sendMessage()),
-                          decoration: InputDecoration(
-                            hintText: strings.writeMessage,
-                            isDense: true,
-                            filled: true,
-                            fillColor: theme.colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.45),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(22),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton(
-                        onPressed: () => unawaited(_sendMessage()),
-                        icon: const Icon(Icons.send_rounded),
-                        tooltip: strings.send,
                       ),
                     ],
+                  );
+                }
+
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _scrollToBottom();
+                });
+
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    setState(() {});
+                    await Future<void>.delayed(
+                      const Duration(milliseconds: 350),
+                    );
+                  },
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    addAutomaticKeepAlives: false,
+                    itemCount: messages.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Center(
+                            child: _loadingOlder
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : _noMoreOlder
+                                ? const SizedBox.shrink()
+                                : TextButton(
+                                    onPressed: () =>
+                                        unawaited(_loadOlderMessages()),
+                                    child: const Text('Messages précédents'),
+                                  ),
+                          ),
+                        );
+                      }
+                      return _buildMessageBubble(
+                        context,
+                        messages[index - 1],
+                        strings,
+                      );
+                    },
                   ),
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
-          if (_isRecording) _buildRecordingOverlay(strings),
+          if (_isRecording)
+            _buildRecordingPanel(strings)
+          else
+            _buildComposer(strings),
         ],
       ),
     );
