@@ -454,7 +454,13 @@ class _ChatScreenState extends State<ChatScreen> {
       });
       unawaited(
         connectFuture.then((connected) {
-          if (!connected) _reportLiveError();
+          if (!connected) {
+            debugPrint('EasyChat Live transcription: connexion refusée.');
+            _reportLiveError();
+          }
+        }).catchError((Object error) {
+          debugPrint('EasyChat Live transcription connect error: $error');
+          _reportLiveError();
         }),
       );
 
