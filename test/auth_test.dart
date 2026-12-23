@@ -388,13 +388,16 @@ void main() {
       );
 
       expect(find.text('EasyChat'), findsOneWidget);
-      expect(find.text('PARLE LIBREMENT · CONNECTE LE MONDE'), findsOneWidget);
+      expect(
+        find.text('Des langues différentes, toujours proches.'),
+        findsOneWidget,
+      );
 
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pumpAndSettle();
 
       expect(finished, isTrue);
-      expect(find.text('Parle sans frontières'), findsOneWidget);
+      expect(find.text('Parle ta langue'), findsOneWidget);
       expect(find.text('Passer'), findsOneWidget);
       expect(find.text('Suivant'), findsOneWidget);
     });

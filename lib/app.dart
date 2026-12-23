@@ -19,13 +19,14 @@ import 'features/chat/chat_service.dart';
 import 'features/chat/conversations_screen.dart';
 import 'features/feed/feed_module.dart';
 import 'features/feed/feed_service.dart';
-import 'features/notifications/notifications_screen.dart';
+import 'features/call/calls_history_screen.dart';
 import 'features/profile/language_controller.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/provider_utils.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/theme_controller.dart';
 import 'features/shell/app_shell.dart';
+import 'services/translation/translation_service.dart';
 import 'services/voice/voice_service.dart';
 import 'theme/app_theme.dart';
 
@@ -48,6 +49,7 @@ class EasyChatApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeController = _watchThemeController(context);
+    final languageController = _watchLanguageController(context);
 
     return MaterialApp(
       title: 'EasyChat',
@@ -55,6 +57,7 @@ class EasyChatApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeController?.mode ?? themeMode,
+      locale: languageController?.locale,
       initialRoute: initialRoute,
       routes: <String, WidgetBuilder>{
         AppRoutes.home: (_) => const SplashScreen(),
@@ -86,13 +89,33 @@ class EasyChatApp extends StatelessWidget {
         AppRoutes.call: (context) {
           final viewer = _viewerOf(context);
           final arguments = ModalRoute.of(context)?.settings.arguments;
-          final callId = arguments is String ? arguments : 'c1';
+          var callId = 'c1';
+          String? peerId;
+          String? peerName;
+          var isCaller = true;
+          if (arguments is String) {
+            callId = arguments;
+          } else if (arguments is Map) {
+            callId =
+                arguments['callId']?.toString() ??
+                arguments['conversationId']?.toString() ??
+                'c1';
+            peerId = arguments['peerId']?.toString();
+            peerName = arguments['peerName']?.toString();
+            isCaller = arguments['isCaller'] as bool? ?? true;
+          }
+          final peer = _peerFor(callId, peerId, viewer);
+          final resolvedCallId = peerId != null && peerId.isNotEmpty
+              ? ChatService.pairId(viewer.id, peerId)
+              : callId;
           return CallScreen(
-            callId: callId,
+            callId: resolvedCallId,
             viewer: viewer,
-            peer: _peerFor(callId, null, viewer),
+            peer: peer,
+            peerName: peerName ?? peer?.name,
             callService: maybeRead<CallService>(context),
             voiceService: maybeRead<VoiceService>(context),
+            isCaller: isCaller,
           );
         },
         AppRoutes.profile: (context) => ProfileScreen(
@@ -113,8 +136,11 @@ class EasyChatApp extends StatelessWidget {
 
     return AppShell(
       initialIndex: index,
-      messages: ConversationsScreen(viewer: viewer),
-      notifications: NotificationsScreen(viewer: viewer),
+      messages: ConversationsScreen(
+        viewer: viewer,
+        chatService: maybeRead<ChatService>(context),
+      ),
+      calls: CallsHistoryScreen(viewer: viewer),
       settings: SettingsScreen(
         themeController: maybeRead<ThemeController>(context),
         languageController: maybeRead<LanguageController>(context),
@@ -145,13 +171,27 @@ class EasyChatApp extends StatelessWidget {
       peerName: peerName ?? peer?.name,
       viewer: viewer,
       chatService: maybeRead<ChatService>(context),
+      translation: maybeRead<TranslationService>(context),
+      voiceService: maybeRead<VoiceService>(context),
       onVoiceInput: () => _voiceInput(context, viewer.preferredLang),
+      onSpeak: (text, lang) async {
+        final voice = maybeRead<VoiceService>(context);
+        await voice?.speak(text, language: lang);
+      },
     );
   }
 
   static ThemeController? _watchThemeController(BuildContext context) {
     try {
       return context.watch<ThemeController>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  static LanguageController? _watchLanguageController(BuildContext context) {
+    try {
+      return context.watch<LanguageController>();
     } on ProviderNotFoundException {
       return null;
     }

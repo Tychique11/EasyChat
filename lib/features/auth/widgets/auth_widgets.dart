@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:easy_chat/core/l10n/app_strings.dart';
+
 /// Petit bouton rond « retour » identique en haut des écrans d'auth.
 class AuthBackButton extends StatelessWidget {
   const AuthBackButton({super.key, required this.onPressed});
@@ -11,7 +13,7 @@ class AuthBackButton extends StatelessWidget {
     return IconButton(
       onPressed: onPressed,
       icon: const Icon(Icons.arrow_back_rounded),
-      tooltip: 'Retour',
+      tooltip: AppStrings.of(context).back,
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
@@ -159,8 +161,8 @@ class _AuthPasswordFieldState extends State<AuthPasswordField> {
       suffixIcon: IconButton(
         onPressed: () => setState(() => _obscure = !_obscure),
         tooltip: _obscure
-            ? 'Afficher le mot de passe'
-            : 'Masquer le mot de passe',
+            ? AppStrings.of(context).showPassword
+            : AppStrings.of(context).hidePassword,
         icon: Icon(
           _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
           size: 20,

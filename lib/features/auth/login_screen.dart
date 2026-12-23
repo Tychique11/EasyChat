@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/auth/auth_validators.dart';
@@ -52,6 +53,7 @@ class _LoginFormState extends State<_LoginForm> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    final strings = AppStrings.of(context);
     setState(() => _error = null);
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
@@ -61,6 +63,7 @@ class _LoginFormState extends State<_LoginForm> {
       final user = await _auth.signIn(
         email: _emailController.text,
         password: _passwordController.text,
+        language: strings.language,
       );
       if (!mounted) {
         return;
@@ -68,7 +71,7 @@ class _LoginFormState extends State<_LoginForm> {
       if (user == null) {
         setState(() {
           _loading = false;
-          _error = 'Connexion impossible. Réessaie dans un instant.';
+          _error = strings.loginFailed;
         });
         return;
       }
@@ -94,13 +97,14 @@ class _LoginFormState extends State<_LoginForm> {
       }
       setState(() {
         _loading = false;
-        _error = 'Connexion impossible. Vérifie ta connexion puis réessaie.';
+        _error = strings.loginNetwork;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final canPop = Navigator.of(context).canPop();
@@ -129,14 +133,14 @@ class _LoginFormState extends State<_LoginForm> {
                       ),
                       const SizedBox(height: 28),
                       Text(
-                        'Bon retour !',
+                        strings.loginTitle,
                         style: theme.textTheme.headlineMedium?.copyWith(
                           color: scheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Connecte-toi pour discuter sans frontières.',
+                        strings.loginSubtitle,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                           fontSize: 15,
@@ -149,14 +153,15 @@ class _LoginFormState extends State<_LoginForm> {
                       ],
                       AuthTextField(
                         controller: _emailController,
-                        hint: 'Adresse e-mail',
+                        hint: strings.emailHint,
                         icon: Icons.mail_outline_rounded,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [
                           AutofillHints.email,
                           AutofillHints.username,
                         ],
-                        validator: AuthValidators.email,
+                        validator: (value) =>
+                            AuthValidators.email(value, strings.language),
                         onSubmitted: (_) => _passwordFocus.requestFocus(),
                       ),
                       const SizedBox(height: 14),
@@ -164,12 +169,13 @@ class _LoginFormState extends State<_LoginForm> {
                         controller: _passwordController,
                         focusNode: _passwordFocus,
                         autofillHints: const [AutofillHints.password],
-                        validator: AuthValidators.password,
+                        validator: (value) =>
+                            AuthValidators.password(value, strings.language),
                         onSubmitted: (_) => _submit(),
                       ),
                       const SizedBox(height: 24),
                       AuthPrimaryButton(
-                        label: 'Se connecter',
+                        label: strings.loginButton,
                         loading: _loading,
                         onPressed: _submit,
                       ),
@@ -179,7 +185,7 @@ class _LoginFormState extends State<_LoginForm> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'Pas encore de compte ?',
+                            strings.noAccount,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -190,7 +196,7 @@ class _LoginFormState extends State<_LoginForm> {
                                 : () => Navigator.of(
                                     context,
                                   ).pushNamed(AppRoutes.register),
-                            child: const Text("S'inscrire"),
+                            child: Text(strings.registerButton),
                           ),
                         ],
                       ),

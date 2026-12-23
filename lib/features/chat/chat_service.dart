@@ -31,6 +31,63 @@ class ChatService {
         .toList();
   }
 
+  DocumentSnapshot<Map<String, dynamic>>? _messageCursor;
+
+  /// Charge 30 messages anciens depuis Firestore.
+  ///
+  /// Les appels suivants partent du dernier document reçu pour éviter les
+  /// doublons et limiter le pic mémoire sur les appareils < 4 Go.
+  Future<List<ChatMessage>> loadMessagesPage(
+    String conversationId, {
+    int limit = 30,
+  }) async {
+    if (demo) {
+      final all = _fallbackFor(conversationId)
+        ..sort((a, b) {
+          final left = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final right = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return right.compareTo(left);
+        });
+      return all.take(limit).toList(growable: false);
+    }
+
+    try {
+      var query = _store
+          .collection('messages')
+          .where('conversationId', isEqualTo: conversationId)
+          .orderBy('createdAt', descending: true)
+          .limit(limit);
+
+      if (_messageCursor != null) {
+        query = query.startAfterDocument(_messageCursor!);
+      }
+
+      final snapshot = await query.get();
+      if (snapshot.docs.isNotEmpty) {
+        _messageCursor = snapshot.docs.last;
+      }
+
+      final messages =
+          snapshot.docs
+              .map((doc) => ChatMessage.fromMap(doc.data(), id: doc.id))
+              .toList()
+            ..sort((a, b) {
+              final left =
+                  a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+              final right =
+                  b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+              return left.compareTo(right);
+            });
+      return messages;
+    } catch (_) {
+      return _fallbackFor(conversationId).take(limit).toList(growable: false);
+    }
+  }
+
+  void resetMessagesPagination() {
+    _messageCursor = null;
+  }
+
   Stream<List<ChatMessage>> watchMessages(String conversationId) {
     if (demo) {
       return Stream<List<ChatMessage>>.value(_fallbackFor(conversationId));
@@ -66,6 +123,61 @@ class ChatService {
           );
     } catch (_) {
       return Stream<List<ChatMessage>>.value(_fallbackFor(conversationId));
+    }
+  }
+
+  /// Dernier message de chaque conversation, en temps réel, pour la liste.
+  ///
+  /// Une seule écoute Firestore (`whereIn` sur les paires de l'utilisateur)
+  /// évite d'ouvrir un flux par contact : important sur les téléphones < 4 Go.
+  Stream<Map<String, ChatMessage>> watchLastMessages(
+    List<String> conversationIds,
+  ) {
+    final source = demo ? DemoStore.messages : SampleData.messages;
+    Map<String, ChatMessage> lastOf(Iterable<ChatMessage> messages) {
+      final result = <String, ChatMessage>{};
+      final allowed = conversationIds.toSet();
+      for (final message in messages) {
+        if (!allowed.contains(message.conversationId)) continue;
+        final current = result[message.conversationId];
+        final currentAt =
+            current?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final nextAt =
+            message.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        if (current == null || !nextAt.isBefore(currentAt)) {
+          result[message.conversationId] = message;
+        }
+      }
+      return result;
+    }
+
+    if (demo || conversationIds.isEmpty) {
+      return Stream<Map<String, ChatMessage>>.value(lastOf(source));
+    }
+    try {
+      return _store
+          .collection('messages')
+          .where('conversationId', whereIn: conversationIds)
+          .snapshots()
+          .map(
+            (snapshot) => lastOf(
+              snapshot.docs.map(
+                (doc) => ChatMessage.fromMap(doc.data(), id: doc.id),
+              ),
+            ),
+          )
+          .transform(
+            StreamTransformer<
+              Map<String, ChatMessage>,
+              Map<String, ChatMessage>
+            >.fromHandlers(
+              handleError: (error, stackTrace, sink) {
+                sink.add(lastOf(source));
+              },
+            ),
+          );
+    } catch (_) {
+      return Stream<Map<String, ChatMessage>>.value(lastOf(source));
     }
   }
 

@@ -19,6 +19,20 @@ class FakeChatService extends Fake implements ChatService {
   }
 
   @override
+  void resetMessagesPagination() {}
+
+  @override
+  Future<List<ChatMessage>> loadMessagesPage(
+    String conversationId, {
+    int limit = 30,
+  }) async {
+    return SampleData.messages
+        .where((message) => message.conversationId == conversationId)
+        .take(limit)
+        .toList(growable: false);
+  }
+
+  @override
   Future<void> sendMessage(ChatMessage message) async {}
 }
 
@@ -35,7 +49,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ChatScreen(
-          conversationId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          conversationId:
+              '62Y3AfLHu7gawHuQwLzSHS9tVTS2_Uxl2q8r20sShlE0Om1qWCws7ooX2',
           peerId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
           peerName: 'Bradley Hounkpe',
           chatService: fakeChatService,
@@ -45,9 +60,12 @@ void main() {
 
     await tester.pump();
 
-    expect(find.text('Hi! Shall we test real-time messaging?'), findsOneWidget);
     expect(
-      find.text('Oui, je reçois tes messages instantanément.'),
+      find.text('Salut ! On teste la messagerie en temps réel ?'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Yes, I receive your messages instantly.'),
       findsOneWidget,
     );
   });
@@ -56,7 +74,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ChatScreen(
-          conversationId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
+          conversationId:
+              '62Y3AfLHu7gawHuQwLzSHS9tVTS2_Uxl2q8r20sShlE0Om1qWCws7ooX2',
           peerId: 'Uxl2q8r20sShlE0Om1qWCws7ooX2',
           peerName: 'Bradley Hounkpe',
           chatService: fakeChatService,
@@ -69,7 +88,7 @@ void main() {
     final firstBubble = tester.widget<Align>(
       find
           .ancestor(
-            of: find.text('Hi! Shall we test real-time messaging?'),
+            of: find.text('Salut ! On teste la messagerie en temps réel ?'),
             matching: find.byType(Align),
           )
           .first,
@@ -78,7 +97,7 @@ void main() {
     final secondBubble = tester.widget<Align>(
       find
           .ancestor(
-            of: find.text('Oui, je reçois tes messages instantanément.'),
+            of: find.text('Yes, I receive your messages instantly.'),
             matching: find.byType(Align),
           )
           .first,

@@ -12,3 +12,12 @@ T? maybeRead<T>(BuildContext context) {
     return null;
   }
 }
+
+/// Écoute un provider s'il existe, sans lever d'exception s'il est absent.
+T? maybeWatch<T>(BuildContext context) {
+  try {
+    return Provider.of<T>(context);
+  } on ProviderNotFoundException {
+    return null;
+  }
+}

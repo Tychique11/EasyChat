@@ -28,7 +28,27 @@ service cloud.firestore {
 
 
     match /calls/{callId} {
-      allow read, write: if signedIn();
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.callingUserId == request.auth.uid;
+      allow update: if signedIn()
+        && (
+          resource.data.callingUserId == request.auth.uid
+          || resource.data.receivingUserId == request.auth.uid
+        );
+      allow delete: if signedIn()
+        && (
+          resource.data.callingUserId == request.auth.uid
+          || resource.data.receivingUserId == request.auth.uid
+        );
+
+      match /callerCandidates/{candidateId} {
+        allow read, write: if signedIn();
+      }
+
+      match /calleeCandidates/{candidateId} {
+        allow read, write: if signedIn();
+      }
     }
   }
 }

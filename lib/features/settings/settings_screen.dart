@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/enums/app_enums.dart';
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
@@ -118,6 +119,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final themeController = _theme;
@@ -135,7 +137,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 Text(
-                  'Paramètres',
+                  strings.settings,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -149,7 +151,12 @@ class _SettingsBodyState extends State<_SettingsBody> {
                         backgroundColor: scheme.primaryContainer,
                         backgroundImage:
                             (user.photoUrl != null && user.photoUrl!.isNotEmpty)
-                            ? NetworkImage(user.photoUrl!)
+                            ? ResizeImage(
+                                NetworkImage(user.photoUrl!),
+                                width: 160,
+                                height: 160,
+                                policy: ResizeImagePolicy.fit,
+                              )
                             : null,
                         child: (user.photoUrl == null || user.photoUrl!.isEmpty)
                             ? Text(
@@ -205,25 +212,25 @@ class _SettingsBodyState extends State<_SettingsBody> {
                 _tile(
                   context,
                   icon: Icons.person_outline_rounded,
-                  title: 'Informations personnelles',
-                  subtitle: 'Nom, sexe, date de naissance',
+                  title: strings.personalInfo,
+                  subtitle: strings.personalInfoSubtitle,
                   onTap: () => _openPersonalInfo(user, languageController),
                 ),
                 _tile(
                   context,
                   icon: Icons.language_rounded,
-                  title: 'Langue',
+                  title: strings.languageLabel,
                   subtitle: languageController.language.displayName,
                   onTap: () => _openLanguage(languageController),
                 ),
                 _tile(
                   context,
                   icon: Icons.palette_outlined,
-                  title: 'Thème',
+                  title: strings.theme,
                   subtitle: switch (themeController.mode) {
-                    ThemeMode.system => 'Système',
-                    ThemeMode.light => 'Clair',
-                    ThemeMode.dark => 'Sombre',
+                    ThemeMode.system => strings.system,
+                    ThemeMode.light => strings.light,
+                    ThemeMode.dark => strings.dark,
                   },
                   onTap: () => _showThemeSheet(context, themeController),
                 ),
@@ -237,7 +244,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.logout_rounded, size: 18),
-                  label: const Text('Se déconnecter'),
+                  label: Text(strings.signOut),
                 ),
               ],
             );
@@ -282,6 +289,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
   }
 
   void _showPhotoSheet(BuildContext context) {
+    final strings = AppStrings.of(context);
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -290,19 +298,19 @@ class _SettingsBodyState extends State<_SettingsBody> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Photo de profil',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              Text(
+                strings.changePhoto,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'L\'ajout de photo sera disponible avec le stockage (bientôt).',
-                textAlign: TextAlign.center,
-              ),
+              Text(strings.photoSoonLong, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('Fermer'),
+                child: Text(strings.close),
               ),
             ],
           ),
@@ -312,6 +320,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
   }
 
   void _showThemeSheet(BuildContext context, ThemeController controller) {
+    final strings = AppStrings.of(context);
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -329,9 +338,9 @@ class _SettingsBodyState extends State<_SettingsBody> {
                       : Icons.dark_mode_outlined,
                 ),
                 title: Text(switch (m) {
-                  ThemeMode.system => 'Système',
-                  ThemeMode.light => 'Clair',
-                  ThemeMode.dark => 'Sombre',
+                  ThemeMode.system => strings.system,
+                  ThemeMode.light => strings.light,
+                  ThemeMode.dark => strings.dark,
                 }),
                 trailing: controller.mode == m
                     ? const Icon(Icons.check_rounded)

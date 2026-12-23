@@ -23,6 +23,8 @@ Future<void> main() async {
   final voice = VoiceService();
   final translation = TranslationService();
   final language = LanguageController();
+  // Au premier démarrage, l'interface suit automatiquement la langue du système.
+  language.applySystemLanguage();
 
   final profile = await auth.currentProfile();
   if (profile != null) {

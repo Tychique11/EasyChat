@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/enums/app_enums.dart';
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/profile/language_controller.dart';
 import 'package:easy_chat/features/profile/provider_utils.dart';
 
 /// Choix de la langue avant inscription/connexion.
+///
+/// La langue du système est détectée automatiquement et présélectionnée ;
+/// toucher une langue applique immédiatement l'interface dans cette langue.
 class LanguageSelectScreen extends StatefulWidget {
   const LanguageSelectScreen({super.key});
 
@@ -14,7 +20,7 @@ class LanguageSelectScreen extends StatefulWidget {
 }
 
 class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
-  AppLanguage _selected = AppLanguage.fr;
+  AppLanguage _selected = LanguageController.detectSystemLanguage();
 
   @override
   void didChangeDependencies() {
@@ -23,19 +29,25 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
     if (ctrl != null) _selected = ctrl.language;
   }
 
-  Future<void> _continue() async {
+  Future<void> _choose(AppLanguage lang) async {
+    setState(() => _selected = lang);
     final ctrl = maybeRead<LanguageController>(context);
-    if (ctrl != null) {
-      await ctrl.setLanguage(_selected);
-    }
+    await ctrl?.setLanguage(lang);
+  }
+
+  Future<void> _continue() async {
+    await _choose(_selected);
     if (!mounted) return;
     Navigator.of(context).pushNamed(AppRoutes.login);
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final ctrl = maybeRead<LanguageController>(context);
+    final systemLang = LanguageController.detectSystemLanguage();
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -45,14 +57,14 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
             children: [
               const SizedBox(height: 12),
               Text(
-                'Choisis ta langue',
+                strings.chooseLanguage,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                'Cette langue sera utilisée pour traduire les messages et les appels.',
+                strings.chooseLanguageSubtitle,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -65,9 +77,13 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
                   itemBuilder: (context, index) {
                     final lang = AppLanguage.values[index];
                     final selected = lang == _selected;
+                    final auto =
+                        ctrl?.isAutoDetected == true &&
+                        lang == systemLang &&
+                        !selected;
                     return InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () => setState(() => _selected = lang),
+                      onTap: () => unawaited(_choose(lang)),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -94,6 +110,17 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
                                 ),
                               ),
                             ),
+                            if (auto)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Text(
+                                  strings.autoDetectedShort,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
                             if (selected)
                               Icon(
                                 Icons.check_circle_rounded,
@@ -118,7 +145,7 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _continue,
-                  child: const Text('Continuer'),
+                  child: Text(strings.continueLabel),
                 ),
               ),
             ],

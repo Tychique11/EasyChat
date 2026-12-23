@@ -3,18 +3,27 @@ import 'package:flutter/material.dart';
 
 /// Palette de référence d'EasyChat.
 abstract final class AppColors {
-  /// Indigo/violet : couleur principale, moderne et lisible.
-  static const seed = Color(0xFF5B5BD6);
+  /// Bleu principal demandé par la maquette claire.
+  static const seed = Color(0xFF2451D6);
+  static const primary = Color(0xFF2451D6);
+  static const header = Color(0xFF2451D6);
+  static const lightBackground = Color(0xFFF4F6FB);
+  static const lightCard = Color(0xFFFFFFFF);
+  static const lightBorder = Color(0xFFE2E6EF);
+  static const lightText = Color(0xFF111827);
 
-  /// Vert des indicateurs « en ligne » / actifs.
+  /// Vert des indicateurs « en ligne » est neutre dans les nouveaux écrans.
   static const online = Color(0xFF22C55E);
 
-  /// Teal utilisé pour les actions vocales (micro / lecture).
-  static const voice = Color(0xFF00A896);
+  /// Rouge réservé au seul bouton Raccrocher.
+  static const hangUp = Color(0xFFE53935);
 
-  static const darkCanvas = Color(0xFF0E1015);
-  static const darkSurface = Color(0xFF171A21);
-  static const darkSurfaceAlt = Color(0xFF20242D);
+  static const darkHeader = Color(0xFF0E0F12);
+  static const darkCanvas = Color(0xFF17191D);
+  static const darkSurface = Color(0xFF1F2228);
+  static const darkSurfaceAlt = Color(0xFF1F2228);
+  static const darkBorder = Color(0xFF343840);
+  static const darkText = Color(0xFFF5F6F7);
 }
 
 /// Thème commun à tous les écrans. Source unique : ne pas dupliquer de styles.
@@ -26,10 +35,75 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.seed,
-      brightness: brightness,
-    );
+    final scheme = isDark
+        ? const ColorScheme(
+            brightness: Brightness.dark,
+            primary: Color(0xFFF5F6F7),
+            onPrimary: Color(0xFF111827),
+            primaryContainer: Color(0xFF343840),
+            onPrimaryContainer: Color(0xFFF5F6F7),
+            secondary: Color(0xFFF5F6F7),
+            onSecondary: Color(0xFF111827),
+            secondaryContainer: Color(0xFF343840),
+            onSecondaryContainer: Color(0xFFF5F6F7),
+            tertiary: Color(0xFFF5F6F7),
+            onTertiary: Color(0xFF111827),
+            tertiaryContainer: Color(0xFF343840),
+            onTertiaryContainer: Color(0xFFF5F6F7),
+            error: Color(0xFFE53935),
+            onError: Color(0xFFFFFFFF),
+            errorContainer: Color(0xFF3A2022),
+            onErrorContainer: Color(0xFFFFB4AB),
+            surface: AppColors.darkSurface,
+            onSurface: AppColors.darkText,
+            surfaceContainerLowest: AppColors.darkCanvas,
+            surfaceContainerLow: AppColors.darkCanvas,
+            surfaceContainer: AppColors.darkSurface,
+            surfaceContainerHigh: AppColors.darkSurfaceAlt,
+            surfaceContainerHighest: AppColors.darkSurfaceAlt,
+            onSurfaceVariant: Color(0xFFBCC1C8),
+            outline: AppColors.darkBorder,
+            outlineVariant: AppColors.darkBorder,
+            shadow: Color(0xFF000000),
+            scrim: Color(0xFF000000),
+            inverseSurface: Color(0xFFF5F6F7),
+            onInverseSurface: Color(0xFF111827),
+            inversePrimary: Color(0xFF111827),
+          )
+        : const ColorScheme(
+            brightness: Brightness.light,
+            primary: AppColors.primary,
+            onPrimary: Color(0xFFFFFFFF),
+            primaryContainer: Color(0xFFDFE7FF),
+            onPrimaryContainer: AppColors.primary,
+            secondary: AppColors.primary,
+            onSecondary: Color(0xFFFFFFFF),
+            secondaryContainer: Color(0xFFEAF0FF),
+            onSecondaryContainer: AppColors.primary,
+            tertiary: AppColors.primary,
+            onTertiary: Color(0xFFFFFFFF),
+            tertiaryContainer: Color(0xFFEAF0FF),
+            onTertiaryContainer: AppColors.primary,
+            error: Color(0xFFE53935),
+            onError: Color(0xFFFFFFFF),
+            errorContainer: Color(0xFFFFE7E5),
+            onErrorContainer: Color(0xFF8A1C16),
+            surface: AppColors.lightCard,
+            onSurface: AppColors.lightText,
+            surfaceContainerLowest: AppColors.lightBackground,
+            surfaceContainerLow: AppColors.lightCard,
+            surfaceContainer: AppColors.lightCard,
+            surfaceContainerHigh: AppColors.lightCard,
+            surfaceContainerHighest: AppColors.lightCard,
+            onSurfaceVariant: Color(0xFF667085),
+            outline: AppColors.lightBorder,
+            outlineVariant: AppColors.lightBorder,
+            shadow: Color(0xFF000000),
+            scrim: Color(0xFF000000),
+            inverseSurface: Color(0xFF111827),
+            onInverseSurface: Color(0xFFFFFFFF),
+            inversePrimary: Color(0xFFDFE7FF),
+          );
 
     final base = ThemeData(
       useMaterial3: true,
@@ -73,23 +147,25 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
-        scrolledUnderElevation: 1,
-        backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+        scrolledUnderElevation: 0,
+        backgroundColor: isDark ? AppColors.darkHeader : AppColors.header,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w700,
-          color: scheme.onSurface,
+          color: isDark ? AppColors.darkText : Colors.white,
         ),
-        iconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+        iconTheme: IconThemeData(
+          color: isDark ? AppColors.darkText : Colors.white,
+        ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         color: isDark ? AppColors.darkSurface : Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(18)),
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
           side: BorderSide(
             color: scheme.outlineVariant.withValues(
               alpha: isDark ? 0.25 : 0.35,
@@ -136,7 +212,7 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        elevation: 2,
+        elevation: 0,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
         ),

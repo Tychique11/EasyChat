@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/profile/initials.dart';
@@ -31,11 +34,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       maybeRead<LanguageController>(context)?.user ??
       const AppUser(id: '', name: 'Utilisateur', email: '');
 
+  void _back() {
+    if (_step > 0) {
+      setState(() => _step--);
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
   void _next() {
     if (_step < _total - 1) {
       setState(() => _step++);
     } else {
-      _finish();
+      unawaited(_finish());
     }
   }
 
@@ -43,13 +54,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (_step < _total - 1) {
       setState(() => _step++);
     } else {
-      _finish();
+      await _finish();
     }
   }
 
   Future<void> _finish() async {
     setState(() => _saving = true);
-    // Best-effort local update; real persistence can be added when profile editing is wired.
     final ctrl = maybeRead<LanguageController>(context);
     final auth =
         widget.authService ?? maybeRead<AuthService>(context) ?? AuthService();
@@ -72,20 +82,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     ).pushNamedAndRemoveUntil(AppRoutes.feed, (route) => false);
   }
 
-  Future<void> _pickBirthDate() async {
+  Future<void> _pickBirthDate(AppStrings strings) async {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: DateTime(now.year - 18, now.month, now.day),
       firstDate: DateTime(1900),
       lastDate: now,
-      helpText: 'Date de naissance',
+      helpText: strings.selectBirthDate,
+      locale:
+          maybeRead<LanguageController>(context)?.locale ??
+          const Locale('fr', 'FR'),
     );
-    if (picked != null) setState(() => _birthDate = picked);
+    if (picked != null && mounted) setState(() => _birthDate = picked);
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final progress = (_step + 1) / _total;
@@ -94,12 +108,18 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
+                  IconButton(
+                    onPressed: _saving ? null : _back,
+                    tooltip: strings.back,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                  ),
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
@@ -110,24 +130,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   TextButton(
                     onPressed: _saving ? null : _skip,
-                    child: const Text('Ignorer'),
+                    child: Text(strings.skip),
                   ),
                 ],
               ),
               const SizedBox(height: 24),
               if (_step == 0) ...[
                 Text(
-                  'Ajoute une photo de profil',
+                  strings.addPhoto,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Aide tes amis à te reconnaître. Tu peux ignorer cette étape.',
+                  strings.addPhotoSubtitle,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -153,11 +173,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         child: InkWell(
                           onTap: () {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Ajout photo disponible bientôt.',
-                                ),
-                              ),
+                              SnackBar(content: Text(strings.photoSoon)),
                             );
                           },
                           borderRadius: BorderRadius.circular(20),
@@ -180,14 +196,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 ),
               ] else if (_step == 1) ...[
                 Text(
-                  'Ton sexe',
+                  strings.yourGender,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Cette information aide à personnaliser ton profil.',
+                  strings.genderSubtitle,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -195,41 +211,41 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 const SizedBox(height: 24),
                 _option(
                   context,
-                  label: 'Femme',
+                  label: strings.female,
                   value: 'female',
                   icon: Icons.female_rounded,
                 ),
                 const SizedBox(height: 10),
                 _option(
                   context,
-                  label: 'Homme',
+                  label: strings.male,
                   value: 'male',
                   icon: Icons.male_rounded,
                 ),
                 const SizedBox(height: 10),
                 _option(
                   context,
-                  label: 'Autre',
+                  label: strings.other,
                   value: 'other',
                   icon: Icons.person_outline_rounded,
                 ),
               ] else ...[
                 Text(
-                  'Ta date de naissance',
+                  strings.yourBirthDate,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Pour une expérience plus personnelle.',
+                  strings.birthDateSubtitle,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 24),
                 InkWell(
-                  onTap: _pickBirthDate,
+                  onTap: () => unawaited(_pickBirthDate(strings)),
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
                     width: double.infinity,
@@ -250,7 +266,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         const SizedBox(width: 12),
                         Text(
                           _birthDate == null
-                              ? 'Choisir une date'
+                              ? strings.chooseDate
                               : '${_birthDate!.day.toString().padLeft(2, '0')}/${_birthDate!.month.toString().padLeft(2, '0')}/${_birthDate!.year}',
                           style: theme.textTheme.bodyLarge,
                         ),
@@ -260,18 +276,33 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 ),
               ],
               const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _saving ? null : _next,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(_step == _total - 1 ? 'Terminer' : 'Continuer'),
-                ),
+              Row(
+                children: [
+                  if (_step > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: OutlinedButton(
+                        onPressed: _saving ? null : _back,
+                        child: Text(strings.back),
+                      ),
+                    ),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _saving ? null : _next,
+                      child: _saving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              _step == _total - 1
+                                  ? strings.finish
+                                  : strings.continueLabel,
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

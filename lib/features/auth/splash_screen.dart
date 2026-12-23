@@ -96,6 +96,8 @@ class _SplashScreenState extends State<SplashScreen> {
           ),
           Image.asset(
             AuthImages.splash,
+            cacheWidth: 1080,
+            cacheHeight: 1920,
             fit: BoxFit.cover,
             alignment: Alignment.center,
             semanticLabel: 'Amis réunis au coucher du soleil',
@@ -144,12 +146,12 @@ class _SplashScreenState extends State<SplashScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 32),
                   child: Text(
-                    'PARLE LIBREMENT · CONNECTE LE MONDE',
+                    'Des langues différentes, toujours proches.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 2.6,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.2,
                       color: Colors.white.withValues(alpha: 0.86),
                       shadows: [
                         Shadow(

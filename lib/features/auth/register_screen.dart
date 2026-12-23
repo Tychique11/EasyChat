@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/auth/auth_service.dart';
 import 'package:easy_chat/features/auth/auth_validators.dart';
@@ -63,6 +64,7 @@ class _RegisterFormState extends State<_RegisterForm> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    final strings = AppStrings.of(context);
     setState(() => _error = null);
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
@@ -73,6 +75,7 @@ class _RegisterFormState extends State<_RegisterForm> {
         email: _emailController.text,
         password: _passwordController.text,
         name: _nameController.text,
+        language: strings.language,
       );
       if (!mounted) {
         return;
@@ -80,7 +83,7 @@ class _RegisterFormState extends State<_RegisterForm> {
       if (user == null) {
         setState(() {
           _loading = false;
-          _error = 'Création impossible. Réessaie dans un instant.';
+          _error = strings.registerFailed;
         });
         return;
       }
@@ -116,13 +119,14 @@ class _RegisterFormState extends State<_RegisterForm> {
       }
       setState(() {
         _loading = false;
-        _error = 'Création impossible. Vérifie ta connexion puis réessaie.';
+        _error = strings.registerNetwork;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
@@ -145,14 +149,14 @@ class _RegisterFormState extends State<_RegisterForm> {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'Créer ton compte',
+                        strings.registerTitle,
                         style: theme.textTheme.headlineMedium?.copyWith(
                           color: scheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Commençons ton inscription.',
+                        strings.registerSubtitle,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                           fontSize: 15,
@@ -165,22 +169,24 @@ class _RegisterFormState extends State<_RegisterForm> {
                       ],
                       AuthTextField(
                         controller: _nameController,
-                        hint: 'Nom affiché',
+                        hint: strings.displayNameHint,
                         icon: Icons.person_outline_rounded,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.name],
-                        validator: AuthValidators.name,
+                        validator: (value) =>
+                            AuthValidators.name(value, strings.language),
                         onSubmitted: (_) => _emailFocus.requestFocus(),
                       ),
                       const SizedBox(height: 14),
                       AuthTextField(
                         controller: _emailController,
-                        hint: 'Adresse e-mail',
+                        hint: strings.emailHint,
                         icon: Icons.mail_outline_rounded,
                         focusNode: _emailFocus,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
-                        validator: AuthValidators.email,
+                        validator: (value) =>
+                            AuthValidators.email(value, strings.language),
                         onSubmitted: (_) => _passwordFocus.requestFocus(),
                       ),
                       const SizedBox(height: 14),
@@ -188,12 +194,13 @@ class _RegisterFormState extends State<_RegisterForm> {
                         controller: _passwordController,
                         focusNode: _passwordFocus,
                         autofillHints: const [AutofillHints.newPassword],
-                        validator: AuthValidators.password,
+                        validator: (value) =>
+                            AuthValidators.password(value, strings.language),
                         onSubmitted: (_) => _submit(),
                       ),
                       const SizedBox(height: 24),
                       AuthPrimaryButton(
-                        label: "S'inscrire",
+                        label: strings.registerButton,
                         loading: _loading,
                         onPressed: _submit,
                       ),
@@ -203,7 +210,7 @@ class _RegisterFormState extends State<_RegisterForm> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'Déjà un compte ?',
+                            strings.haveAccount,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -214,14 +221,13 @@ class _RegisterFormState extends State<_RegisterForm> {
                                 : () => Navigator.of(
                                     context,
                                   ).pushReplacementNamed(AppRoutes.login),
-                            child: const Text('Se connecter'),
+                            child: Text(strings.loginButton),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'En continuant, tu acceptes nos Conditions & '
-                        'Confidentialité.',
+                        strings.terms,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,

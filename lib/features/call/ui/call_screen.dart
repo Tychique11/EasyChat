@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../../core/enums/app_enums.dart';
@@ -10,6 +9,7 @@ import '../../../services/voice/voice_service.dart';
 import '../../profile/initials.dart';
 import '../call_service.dart';
 import '../models/call_state.dart';
+import '../webrtc_call_service.dart';
 
 /// Écran d'appel traduit : STT → traduction → TTS, avec état partagé.
 class CallScreen extends StatefulWidget {
@@ -18,17 +18,21 @@ class CallScreen extends StatefulWidget {
     this.callId = 'c1',
     this.viewer,
     this.peer,
+    this.peerName,
     this.callService,
     this.voiceService,
     this.onEndCall,
+    this.isCaller = true,
   });
 
   final String callId;
   final AppUser? viewer;
   final AppUser? peer;
+  final String? peerName;
   final CallService? callService;
   final VoiceService? voiceService;
   final VoidCallback? onEndCall;
+  final bool isCaller;
 
   @override
   State<CallScreen> createState() => _CallScreenState();
@@ -40,14 +44,17 @@ class _CallScreenState extends State<CallScreen> {
 
   bool _microphoneMuted = false;
   bool _speakerEnabled = false;
-  bool _busy = false;
 
   late final CallService _callService;
   late final VoiceService _voiceService;
+  late final WebRTCCallService _webrtcService;
+  bool _incomingPending = false;
+  bool _connected = false;
+  bool _startingCall = false;
 
   AppUser get currentUser => widget.viewer ?? SampleData.me;
 
-  String get _peerName => widget.peer?.name ?? 'John Carter';
+  String get _peerName => widget.peerName ?? widget.peer?.name ?? 'John Carter';
 
   @override
   void initState() {
@@ -55,6 +62,9 @@ class _CallScreenState extends State<CallScreen> {
 
     _callService = widget.callService ?? CallService();
     _voiceService = widget.voiceService ?? VoiceService();
+    _webrtcService = WebRTCCallService();
+
+    _incomingPending = !widget.isCaller;
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
@@ -62,17 +72,14 @@ class _CallScreenState extends State<CallScreen> {
       }
     });
 
-    unawaited(
-      _callService.startTranslatedCall(
-        callId: widget.callId,
-        myLanguage: currentUser.preferredLang,
-      ),
-    );
+    unawaited(_prepareCall());
+    unawaited(_watchCallStatus());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_webrtcService.close());
     super.dispose();
   }
 
@@ -83,6 +90,99 @@ class _CallScreenState extends State<CallScreen> {
     return '$minutes:$seconds';
   }
 
+  Future<void> _watchCallStatus() async {
+    await for (final state in _callService.watchCall(widget.callId)) {
+      if (!mounted) return;
+      if (state.phase == CallPhase.active) {
+        setState(() {
+          _connected = true;
+          _incomingPending = false;
+        });
+      } else if (state.phase == CallPhase.ended) {
+        await _webrtcService.close();
+        if (mounted && Navigator.canPop(context)) Navigator.pop(context);
+        return;
+      }
+    }
+  }
+
+  Future<void> _prepareCall() async {
+    if (!widget.isCaller) {
+      setState(() => _incomingPending = true);
+      return;
+    }
+
+    await _startOutgoingCall();
+  }
+
+  Future<void> _startOutgoingCall() async {
+    if (_startingCall) return;
+    setState(() => _startingCall = true);
+
+    try {
+      final granted = await _voiceService.requestMicrophonePermission();
+      if (!granted) {
+        _snack('Autorisation du micro refusée.');
+        return;
+      }
+
+      await _callService.startTranslatedCall(
+        callId: widget.callId,
+        myLanguage: currentUser.preferredLang,
+        callingUserId: currentUser.id,
+        callingUserName: currentUser.name,
+        receivingUserId: widget.peer?.id,
+        receivingUserName: _peerName,
+      );
+      await _webrtcService.createOffer(callId: widget.callId);
+      if (mounted) {
+        setState(() {
+          _startingCall = false;
+          _connected = false;
+        });
+      }
+    } catch (_) {
+      _snack('Impossible de démarrer l’appel.');
+    } finally {
+      if (mounted) setState(() => _startingCall = false);
+    }
+  }
+
+  Future<void> _acceptIncomingCall() async {
+    setState(() {
+      _incomingPending = false;
+      _startingCall = true;
+    });
+
+    try {
+      final granted = await _voiceService.requestMicrophonePermission();
+      if (!granted) {
+        _snack('Autorisation du micro refusée.');
+        await _webrtcService.declineCall(callId: widget.callId);
+        return;
+      }
+
+      await _webrtcService.acceptCall(callId: widget.callId);
+      if (mounted) {
+        setState(() {
+          _connected = true;
+          _startingCall = false;
+        });
+      }
+    } catch (_) {
+      _snack('Impossible d’accepter l’appel.');
+      await _webrtcService.declineCall(callId: widget.callId);
+    } finally {
+      if (mounted) setState(() => _startingCall = false);
+    }
+  }
+
+  Future<void> _declineIncomingCall() async {
+    await _webrtcService.declineCall(callId: widget.callId);
+    await _callService.endCall(widget.callId);
+    if (mounted && Navigator.canPop(context)) Navigator.pop(context);
+  }
+
   void _snack(String message) {
     if (mounted) {
       ScaffoldMessenger.of(
@@ -91,49 +191,9 @@ class _CallScreenState extends State<CallScreen> {
     }
   }
 
-  Future<void> _listenAndTranslate(AppLanguage language) async {
-    if (_busy) {
-      return;
-    }
-    if (kIsWeb) {
-      _snack('Micro indisponible sur navigateur : utilise Android ou iOS.');
-      return;
-    }
-
-    setState(() => _busy = true);
-    try {
-      final granted = await _voiceService.requestMicrophonePermission();
-      if (!granted) {
-        _snack('Autorisation du micro refusée.');
-        return;
-      }
-
-      final text = await _voiceService.listenAndTranscribe(language);
-      if (text == null || text.trim().isEmpty) {
-        return;
-      }
-
-      await _callService.sendTranscription(
-        callId: widget.callId,
-        text: text,
-        language: language,
-      );
-
-      // STT → traduction → TTS : on énonce la traduction destinée à l'autre.
-      final state = _callService.currentState(widget.callId);
-      final spoken = state.remoteText ?? state.localText ?? text;
-      await _voiceService.speak(spoken, language: state.remoteLanguage);
-    } catch (_) {
-      _snack('Impossible de traiter la parole.');
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
   Future<void> _endCall() async {
     await _callService.endCall(widget.callId);
+    await _webrtcService.endCall(callId: widget.callId);
     try {
       await _voiceService.stopSpeaking();
     } catch (_) {
@@ -253,20 +313,41 @@ class _CallScreenState extends State<CallScreen> {
                     label: _microphoneMuted ? 'Activer' : 'Muet',
                     onPressed: () {
                       setState(() => _microphoneMuted = !_microphoneMuted);
+                      unawaited(_webrtcService.setMuted(_microphoneMuted));
                     },
                   ),
-                  _CallControl(
-                    icon: Icons.record_voice_over,
-                    label: 'Parler',
-                    onPressed: _microphoneMuted || _busy
-                        ? null
-                        : () => _listenAndTranslate(currentUser.preferredLang),
-                  ),
+                  if (_incomingPending)
+                    _CallControl(
+                      icon: Icons.call,
+                      label: 'Décrocher',
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
+                      onPressed: _startingCall
+                          ? null
+                          : () => unawaited(_acceptIncomingCall()),
+                    )
+                  else
+                    _CallControl(
+                      icon: Icons.check_circle_outline,
+                      label: _connected ? 'En ligne' : 'Appel en cours',
+                      onPressed: null,
+                    ),
+                  if (_incomingPending)
+                    _CallControl(
+                      icon: Icons.call_end,
+                      label: 'Refuser',
+                      backgroundColor: theme.colorScheme.error,
+                      foregroundColor: theme.colorScheme.onError,
+                      onPressed: () => unawaited(_declineIncomingCall()),
+                    ),
                   _CallControl(
                     icon: _speakerEnabled ? Icons.volume_up : Icons.volume_down,
                     label: 'Haut-parleur',
                     onPressed: () {
                       setState(() => _speakerEnabled = !_speakerEnabled);
+                      unawaited(
+                        _webrtcService.setSpeakerphone(_speakerEnabled),
+                      );
                     },
                   ),
                   _CallControl(

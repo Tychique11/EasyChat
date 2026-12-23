@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 /// Langues prises en charge par EasyChat.
 ///
 /// Contrat commun : tous les modules utilisent ces valeurs et leurs codes pour
@@ -37,18 +39,25 @@ extension AppLanguageX on AppLanguage {
     AppLanguage.ko => 'ko_KR',
   };
 
-  /// Libellé français affiché dans les sélecteurs.
+  /// Locale Material correspondante (sélecteurs de date, formatage…).
+  Locale get locale {
+    final parts = localeCode.split('_');
+    return Locale(parts.first, parts.last);
+  }
+
+  /// Nom de la langue dans sa propre langue (autonyme), lisible dans les 10
+  /// langues de l'interface sans traduction supplémentaire.
   String get displayName => switch (this) {
     AppLanguage.fr => 'Français',
     AppLanguage.en => 'English',
-    AppLanguage.es => 'Espagnol',
-    AppLanguage.de => 'Allemand',
-    AppLanguage.it => 'Italien',
-    AppLanguage.pt => 'Portugais',
-    AppLanguage.ar => 'Arabe',
-    AppLanguage.zh => 'Chinois',
-    AppLanguage.ja => 'Japonais',
-    AppLanguage.ko => 'Coréen',
+    AppLanguage.es => 'Español',
+    AppLanguage.de => 'Deutsch',
+    AppLanguage.it => 'Italiano',
+    AppLanguage.pt => 'Português',
+    AppLanguage.ar => 'العربية',
+    AppLanguage.zh => '中文',
+    AppLanguage.ja => '日本語',
+    AppLanguage.ko => '한국어',
   };
 
   /// Pastille courte affichée dans les puces de langue.
@@ -78,6 +87,11 @@ extension AppLanguageX on AppLanguage {
       _ => AppLanguage.fr,
     };
   }
+
+  /// Détecte la langue depuis la locale du système (Android / iOS / desktop).
+  /// Retombe sur le français si la locale n'est pas prise en charge.
+  static AppLanguage fromLocale(Locale? locale) =>
+      fromCode(locale?.languageCode);
 }
 
 /// Mode de saisie préféré, enregistré dans le profil (Membre 2).

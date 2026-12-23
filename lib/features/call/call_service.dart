@@ -74,12 +74,20 @@ class CallService {
   Future<void> startTranslatedCall({
     required String callId,
     required AppLanguage myLanguage,
+    String? callingUserId,
+    String? callingUserName,
+    String? receivingUserId,
+    String? receivingUserName,
   }) async {
     final state = CallState(
       callId: callId,
       phase: CallPhase.active,
       myLanguage: myLanguage,
       remoteLanguage: myLanguage.other,
+      callingUserId: callingUserId,
+      callingUserName: callingUserName,
+      receivingUserId: receivingUserId,
+      receivingUserName: receivingUserName,
       updatedAt: DateTime.now(),
     );
 

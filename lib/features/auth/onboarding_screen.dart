@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/routes.dart';
-import 'package:easy_chat/features/auth/widgets/auth_images.dart';
 
-/// Onboarding en 3 pages, façon maquette : titre fort, pile de photos
-/// inclinées, indicateur de pages et bouton plein en bas. « Passer » mène
-/// directement à la connexion.
+/// Présentation des 3 fonctions principales d'EasyChat.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -14,37 +12,10 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const List<_OnboardingPage> _pages = [
-    _OnboardingPage(
-      title: 'Parle sans frontières',
-      subtitle:
-          'La traduction vocale en temps réel, entre le français et l’anglais.',
-      photo: AuthImages.onboardingCall,
-      sidePhotos: [AuthImages.onboardingCafe, AuthImages.onboardingVideo],
-      fallbackIcon: Icons.translate_rounded,
-    ),
-    _OnboardingPage(
-      title: 'Des messages traduits',
-      subtitle:
-          'Écris en français, ton correspondant lit en anglais. Et inversement.',
-      photo: AuthImages.onboardingVideo,
-      sidePhotos: [AuthImages.onboardingChat, AuthImages.onboardingLaugh],
-      fallbackIcon: Icons.forum_rounded,
-    ),
-    _OnboardingPage(
-      title: 'Des appels vraiment traduits',
-      subtitle:
-          'Ta voix devient du texte, traduit puis lu à voix haute. Sans barrière.',
-      photo: AuthImages.onboardingChat,
-      sidePhotos: [AuthImages.onboardingLaugh, AuthImages.onboardingCall],
-      fallbackIcon: Icons.call_rounded,
-    ),
-  ];
-
   final PageController _pageController = PageController();
   int _page = 0;
 
-  bool get _isLast => _page == _pages.length - 1;
+  bool get _isLast => _page == 2;
 
   @override
   void dispose() {
@@ -69,26 +40,47 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+
+    final pages = <_OnboardingPage>[
+      _OnboardingPage(
+        title: strings.onboard1Title,
+        subtitle: strings.onboard1Subtitle,
+      ),
+      _OnboardingPage(
+        title: strings.onboard2Title,
+        subtitle: strings.onboard2Subtitle,
+      ),
+      _OnboardingPage(
+        title: strings.onboard3Title,
+        subtitle: strings.onboard3Subtitle,
+      ),
+    ];
 
     return Scaffold(
+      backgroundColor: scheme.surface,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
-              children: [
+              children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                   child: Row(
-                    children: [
+                    children: <Widget>[
                       const Spacer(),
                       TextButton(
                         onPressed: _finish,
                         child: Text(
-                          'Passer',
-                          style: TextStyle(color: scheme.onSurfaceVariant),
+                          strings.skip,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -97,25 +89,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Expanded(
                   child: PageView.builder(
                     controller: _pageController,
-                    itemCount: _pages.length,
+                    itemCount: pages.length,
                     onPageChanged: (value) => setState(() => _page = value),
                     itemBuilder: (context, index) {
-                      final page = _pages[index];
+                      final page = pages[index];
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                          children: <Widget>[
                             Expanded(
                               child: LayoutBuilder(
                                 builder: (context, constraints) {
-                                  final height = (constraints.maxHeight * 0.62)
-                                      .clamp(170.0, 280.0);
+                                  final height = (constraints.maxHeight * 0.68)
+                                      .clamp(220.0, 390.0);
                                   return Center(
                                     child: _PageVisual(
-                                      page: page,
                                       index: index,
                                       height: height,
+                                      dark: dark,
                                     ),
                                   );
                                 },
@@ -126,6 +118,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               page.title,
                               style: theme.textTheme.headlineMedium?.copyWith(
                                 color: scheme.onSurface,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -144,22 +137,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     },
                   ),
                 ),
-                _PageDots(count: _pages.length, index: _page),
+                _PageDots(count: pages.length, index: _page),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
-                  child: FilledButton(
-                    onPressed: _next,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(54),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(16)),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: FilledButton(
+                      onPressed: _next,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: dark
+                            ? const Color(0xFFF5F6F7)
+                            : const Color(0xFF2451D6),
+                        foregroundColor: dark
+                            ? const Color(0xFF111827)
+                            : const Color(0xFFFFFFFF),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      textStyle: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      child: Text(_isLast ? strings.getStarted : strings.next),
                     ),
-                    child: Text(_isLast ? 'Commencer' : 'Suivant'),
                   ),
                 ),
               ],
@@ -171,122 +173,82 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// Visuel du carrousel : deux cartes photos inclinées derrière une carte
-/// centrale, comme sur la maquette. Chaque carte garde un repli dégradé +
-/// icône si l'asset image n'est pas disponible.
 class _PageVisual extends StatelessWidget {
   const _PageVisual({
-    required this.page,
     required this.index,
     required this.height,
+    required this.dark,
   });
 
-  final _OnboardingPage page;
   final int index;
   final double height;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final palettes = <List<Color>>[
-      [scheme.primary, scheme.tertiary],
-      [scheme.tertiary, scheme.secondary],
-      [scheme.secondary, scheme.primary],
-    ];
-    final palette = palettes[index % palettes.length];
-    final cardWidth = height * 0.72;
-    final sideHeight = height * 0.76;
-    final sideWidth = sideHeight * 0.7;
-    final offset = cardWidth * 0.46;
+    final primary = dark ? const Color(0xFFF5F6F7) : const Color(0xFF2451D6);
+    final card = dark ? const Color(0xFF1F2228) : const Color(0xFFFFFFFF);
+    final border = dark ? const Color(0xFF343840) : const Color(0xFFE2E6EF);
+
+    final illustration = switch (index) {
+      0 => _ChatIllustration(primary: primary, card: card, border: border),
+      1 => _VoiceIllustration(primary: primary, card: card, border: border),
+      _ => _CallIllustration(primary: primary, card: card, border: border),
+    };
 
     return SizedBox(
       height: height,
-      width: cardWidth + offset * 2,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          Transform.translate(
-            offset: Offset(-offset, 6),
-            child: Transform.rotate(
-              angle: -0.2,
-              child: _PhotoCard(
-                width: sideWidth,
-                height: sideHeight,
-                radius: 22,
-                image: page.sidePhotos.first,
-                fallbackIcon: Icons.graphic_eq_rounded,
-                colors: [scheme.secondaryContainer, scheme.tertiaryContainer],
-                iconColor: scheme.onSecondaryContainer.withValues(alpha: 0.6),
-                iconSize: sideHeight * 0.17,
-              ),
+      width: double.infinity,
+      child: illustration,
+    );
+  }
+}
+
+class _ChatIllustration extends StatelessWidget {
+  const _ChatIllustration({
+    required this.primary,
+    required this.card,
+    required this.border,
+  });
+
+  final Color primary;
+  final Color card;
+  final Color border;
+
+  @override
+  Widget build(BuildContext context) {
+    return _IllustrationCard(
+      card: card,
+      border: border,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Align(
+            alignment: Alignment.centerRight,
+            child: _Bubble(
+              text: 'Salut ! Ça va ?',
+              color: primary,
+              foreground: card,
             ),
           ),
-          Transform.translate(
-            offset: Offset(offset, 0),
-            child: Transform.rotate(
-              angle: 0.2,
-              child: _PhotoCard(
-                width: sideWidth,
-                height: sideHeight,
-                radius: 22,
-                image: page.sidePhotos.last,
-                fallbackIcon: page.fallbackIcon,
-                colors: [scheme.tertiaryContainer, scheme.secondaryContainer],
-                iconColor: scheme.onTertiaryContainer.withValues(alpha: 0.55),
-                iconSize: sideHeight * 0.17,
-              ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _Bubble(
+              text: 'Hi! How are you?',
+              color: card,
+              foreground: primary,
+              border: border,
             ),
           ),
-          _PhotoCard(
-            width: cardWidth,
-            height: height,
-            radius: 26,
-            elevated: true,
-            image: page.photo,
-            fallbackIcon: page.fallbackIcon,
-            colors: palette,
-            iconColor: Colors.white.withValues(alpha: 0.95),
-            iconSize: height * 0.27,
-            child: Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(0, 40, 0, 14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.58),
-                    ],
-                  ),
-                ),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 6,
-                      horizontal: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: const BorderRadius.all(Radius.circular(10)),
-                    ),
-                    child: const Text(
-                      'FR  ↔  EN',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _Bubble(
+              text: '¡Hola! ¿Qué tal?',
+              color: primary,
+              foreground: card,
             ),
           ),
         ],
@@ -295,79 +257,232 @@ class _PageVisual extends StatelessWidget {
   }
 }
 
-/// Carte photo arrondie avec ombre portée, recadrage `cover` et repli
-/// dégradé + icône si l'image ne charge pas.
-class _PhotoCard extends StatelessWidget {
-  const _PhotoCard({
-    required this.width,
-    required this.height,
-    required this.radius,
-    required this.image,
-    required this.fallbackIcon,
-    required this.colors,
-    required this.iconColor,
-    required this.iconSize,
-    this.elevated = false,
-    this.child,
+class _VoiceIllustration extends StatelessWidget {
+  const _VoiceIllustration({
+    required this.primary,
+    required this.card,
+    required this.border,
   });
 
-  final double width;
-  final double height;
-  final double radius;
-  final String image;
-  final IconData fallbackIcon;
-  final List<Color> colors;
-  final Color iconColor;
-  final double iconSize;
-  final bool elevated;
-  final Widget? child;
+  final Color primary;
+  final Color card;
+  final Color border;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final borderRadius = BorderRadius.all(Radius.circular(radius));
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        boxShadow: [
-          BoxShadow(
-            color: scheme.shadow.withValues(alpha: elevated ? 0.26 : 0.14),
-            blurRadius: elevated ? 24 : 12,
-            offset: Offset(0, elevated ? 14 : 6),
+    return _IllustrationCard(
+      card: card,
+      border: border,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: card,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(Icons.graphic_eq_rounded, color: primary, size: 26),
+                const SizedBox(width: 8),
+                const Expanded(child: _Waveform()),
+                const SizedBox(width: 8),
+                Text('0:07', style: TextStyle(color: primary, fontSize: 12)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _Bubble(
+              text: "« J'arriver dans cinq minutes.",
+              color: primary,
+              foreground: card,
+              maxWidth: 220,
+            ),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Repli visible uniquement si la photo ne se charge pas.
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: colors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              alignment: Alignment.center,
-              child: Icon(fallbackIcon, size: iconSize, color: iconColor),
+    );
+  }
+}
+
+class _CallIllustration extends StatelessWidget {
+  const _CallIllustration({
+    required this.primary,
+    required this.card,
+    required this.border,
+  });
+
+  final Color primary;
+  final Color card;
+  final Color border;
+
+  @override
+  Widget build(BuildContext context) {
+    return _IllustrationCard(
+      card: card,
+      border: border,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              _LanguageBadge(label: 'AW', primary: primary, border: border),
+              const SizedBox(width: 16),
+              Text('•••', style: TextStyle(color: primary)),
+              const SizedBox(width: 16),
+              _LanguageBadge(label: 'KO', primary: primary, border: border),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _Bubble(
+            text: 'I miss you all.',
+            color: card,
+            foreground: primary,
+            border: border,
+            maxWidth: 220,
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _Bubble(
+              text: 'Vous me manquez tous.',
+              color: card,
+              foreground: primary,
+              border: border,
+              maxWidth: 230,
             ),
-            Image.asset(
-              image,
-              fit: BoxFit.cover,
-              width: width,
-              height: height,
-              errorBuilder: (context, error, stackTrace) =>
-                  const SizedBox.shrink(),
-            ),
-            ?child,
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IllustrationCard extends StatelessWidget {
+  const _IllustrationCard({
+    required this.card,
+    required this.border,
+    required this.child,
+  });
+
+  final Color card;
+  final Color border;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(maxWidth: 390),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(34),
+        border: Border.all(color: border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({
+    required this.text,
+    required this.color,
+    required this.foreground,
+    this.border,
+    this.maxWidth = 180,
+  });
+
+  final String text;
+  final Color color;
+  final Color foreground;
+  final Color? border;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(18),
+        border: border == null ? null : Border.all(color: border!),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: foreground,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
         ),
       ),
+    );
+  }
+}
+
+class _LanguageBadge extends StatelessWidget {
+  const _LanguageBadge({
+    required this.label,
+    required this.primary,
+    required this.border,
+  });
+
+  final String label;
+  final Color primary;
+  final Color border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 76,
+      height: 76,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: primary, width: 2),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: primary,
+          fontWeight: FontWeight.w800,
+          fontSize: 18,
+        ),
+      ),
+    );
+  }
+}
+
+class _Waveform extends StatelessWidget {
+  const _Waveform();
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final heights = <double>[18, 24, 14, 30, 16, 22, 28, 12, 24, 18, 26, 16];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: heights
+          .map(
+            (height) => Container(
+              width: 3,
+              height: height,
+              decoration: BoxDecoration(
+                color: primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          )
+          .toList(growable: false),
     );
   }
 }
@@ -404,23 +519,8 @@ class _PageDots extends StatelessWidget {
 }
 
 class _OnboardingPage {
-  const _OnboardingPage({
-    required this.title,
-    required this.subtitle,
-    required this.photo,
-    required this.sidePhotos,
-    required this.fallbackIcon,
-  });
+  const _OnboardingPage({required this.title, required this.subtitle});
 
   final String title;
   final String subtitle;
-
-  /// Photo principale (carte centrale).
-  final String photo;
-
-  /// Photos des deux cartes latérales (gauche puis droite).
-  final List<String> sidePhotos;
-
-  /// Icône de repli si la photo principale n'est pas disponible.
-  final IconData fallbackIcon;
 }

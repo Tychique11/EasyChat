@@ -1,97 +1,74 @@
-import 'dart:async';
-
 import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 
+import 'firebase_live_transcription_service.dart';
+import 'local_audio_recorder.dart';
+
+/// Service vocal unifié : transcription Firebase Live + synthèse TTS.
+///
+/// Les anciens appels STT système ont été retirés. La transcription de notes
+/// utilise maintenant un unique flux PCM 16 kHz mono, partagé avec le fichier.
 class VoiceService {
-  VoiceService({SpeechToText? speechToText, FlutterTts? flutterTts})
-    : _speech = speechToText ?? SpeechToText(),
-      _tts = flutterTts ?? FlutterTts();
+  VoiceService({FlutterTts? flutterTts}) : _tts = flutterTts ?? FlutterTts();
 
-  final SpeechToText _speech;
   final FlutterTts _tts;
-
-  bool _speechInitialized = false;
   bool _ttsConfigured = false;
 
-  /// Mapping pur de la langue applicative vers la locale STT / TTS.
   static String localeFor(AppLanguage language) => language.localeCode;
 
-  /// Demande la permission micro. Retourne `false` si refusée ou refusée définitivement.
   Future<bool> requestMicrophonePermission() async {
     final status = await Permission.microphone.status;
-    if (status.isGranted) {
-      return true;
-    }
-    if (status.isPermanentlyDenied) {
-      return false;
-    }
-    final requested = await Permission.microphone.request();
-    return requested.isGranted;
+    if (status.isGranted) return true;
+    if (status.isPermanentlyDenied) return false;
+    return (await Permission.microphone.request()).isGranted;
   }
 
-  /// Écoute une seule phrase et retourne la transcription, ou `null` si annulé.
+  /// Transcription ponctuelle basée sur Firebase AI Live.
+  ///
+  /// Cette méthode ouvre l’enregistreur PCM local, envoie les chunks à Live et
+  /// retourne le texte reçu. Elle ne doit jamais supprimer une note déjà
+  /// enregistrée si la connexion Live échoue.
   Future<String?> listenAndTranscribe(AppLanguage language) async {
-    final granted = await requestMicrophonePermission();
-    if (!granted) {
+    final recorder = LocalAudioRecorder();
+    final live = FirebaseLiveTranscriptionService();
+    String latest = '';
+
+    final session = await recorder.start();
+    if (session == null) {
+      await live.dispose();
+      await recorder.dispose();
       return null;
     }
 
-    if (!_speechInitialized) {
-      _speechInitialized = await _speech.initialize();
-      if (!_speechInitialized) {
-        return null;
-      }
-    }
+    final transcriptSub = live.transcript.listen((text) {
+      latest = text;
+    });
+    live.errors.listen((error) {
+      // La Live API est optionnelle : l’enregistrement reste utilisable.
+      // ignore: avoid_print
+      print('EasyChat Live transcription error: $error');
+    });
 
-    final completer = Completer<String?>();
-    String latestWords = '';
+    await live.connect();
+    session.pcm.listen((chunk) {
+      live.sendPcm(chunk);
+    });
 
-    void completeOnce(String? value) {
-      if (!completer.isCompleted) {
-        completer.complete(value);
-      }
-    }
+    await Future<void>.delayed(const Duration(seconds: 12));
+    await transcriptSub.cancel();
+    await live.disconnect();
+    await recorder.stop();
+    await recorder.dispose();
+    await live.dispose();
 
-    try {
-      await _speech.listen(
-        listenOptions: SpeechListenOptions(
-          listenMode: ListenMode.dictation,
-          partialResults: true,
-          localeId: localeFor(language),
-        ),
-        onResult: (SpeechRecognitionResult result) {
-          latestWords = result.recognizedWords.trim();
-          if (result.finalResult) {
-            completeOnce(latestWords.isEmpty ? null : latestWords);
-          }
-        },
-      );
-
-      final result = await completer.future.timeout(
-        const Duration(seconds: 12),
-        onTimeout: () => latestWords.isEmpty ? null : latestWords,
-      );
-
-      return result;
-    } catch (_) {
-      return latestWords.isEmpty ? null : latestWords;
-    } finally {
-      if (_speech.isListening) {
-        await _speech.stop();
-      }
-    }
+    final cleaned = latest.trim();
+    return cleaned.isEmpty ? null : cleaned;
   }
 
-  /// Lit un texte à voix haute dans la langue cible. Ne fait rien si vide.
   Future<void> speak(String text, {required AppLanguage language}) async {
     final cleaned = text.trim();
-    if (cleaned.isEmpty) {
-      return;
-    }
+    if (cleaned.isEmpty) return;
 
     if (!_ttsConfigured) {
       await _tts.setSpeechRate(0.45);
@@ -103,7 +80,6 @@ class VoiceService {
     await _tts.speak(cleaned);
   }
 
-  /// Arrête immédiatement toute lecture TTS en cours.
   Future<void> stopSpeaking() async {
     await _tts.stop();
   }

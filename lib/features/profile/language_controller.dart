@@ -1,15 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale, WidgetsBinding;
 
 import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/models/app_user.dart';
 
-/// Langue native de l'utilisateur et mode de discussion (contrat du bloc 0.11).
+/// Langue de l'interface, langue native et mode de discussion.
 ///
-/// La langue choisie est la langue native de l'utilisateur (celle qu'il parle
-/// et lit) : elle sert à la traduction (STT/TTS) et n'agit pas sur la langue
-/// de l'interface, qui reste en français.
+/// La langue choisie pilote **toute l'application** : libellés de l'interface,
+/// traduction des messages (STT/TTS) et voix des appels. Elle est détectée
+/// depuis la locale du système au démarrage, peut être confirmée ou changée
+/// à l'écran de choix de langue, et modifiée à tout moment dans les Paramètres
+/// avec effet immédiat (sans redémarrage).
 ///
 /// L'état est appliqué **immédiatement** en local puis écrit dans
 /// `users/{uid}`. Si Firestore est indisponible, ou si l'utilisateur est un
@@ -26,9 +29,39 @@ class LanguageController extends ChangeNotifier {
   InteractionMode _mode = InteractionMode.text;
   AppUser? _user;
   bool _loaded = false;
+  bool _autoDetected = false;
 
-  /// Langue native de l'utilisateur, utilisée pour la traduction.
+  /// Langue active de l'interface, de la traduction et des appels.
   AppLanguage get language => _language;
+
+  /// `true` si la langue provient de la détection automatique du système
+  /// et n'a pas encore été confirmée par l'utilisateur.
+  bool get isAutoDetected => _autoDetected;
+
+  /// Locale Material correspondante (utilisée pour les sélecteurs de date…).
+  Locale get locale => _language.locale;
+
+  /// Langue détectée depuis la locale du système, sans effet de bord.
+  static AppLanguage detectSystemLanguage() {
+    try {
+      return AppLanguageX.fromLocale(
+        WidgetsBinding.instance.platformDispatcher.locale,
+      );
+    } catch (_) {
+      return AppLanguage.fr;
+    }
+  }
+
+  /// Applique la langue du système au démarrage avant le chargement du profil.
+  void applySystemLanguage() {
+    final detected = detectSystemLanguage();
+    if (_language == detected && _autoDetected) {
+      return;
+    }
+    _language = detected;
+    _autoDetected = true;
+    notifyListeners();
+  }
 
   /// Mode préféré : texte ou vocal.
   InteractionMode get mode => _mode;
@@ -44,6 +77,7 @@ class LanguageController extends ChangeNotifier {
     _user = user;
     _language = user.preferredLang;
     _mode = user.preferredMode;
+    _autoDetected = false;
     _loaded = true;
     notifyListeners();
 
@@ -78,6 +112,7 @@ class LanguageController extends ChangeNotifier {
       return;
     }
     _language = value;
+    _autoDetected = false;
     notifyListeners();
     await _persist();
   }

@@ -1,32 +1,48 @@
 import 'package:flutter/material.dart';
 
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/models/app_user.dart';
 
-/// Centre de notifications (placeholder simple).
-class NotificationsScreen extends StatelessWidget {
+/// Centre de notifications, avec tirage pour actualiser.
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, this.viewer});
 
   final AppUser? viewer;
 
   @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (mounted) setState(() => _refreshing = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
               Text(
-                'Notifications',
+                strings.notifications,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 24),
-              Expanded(
+              SizedBox(
+                height: 360,
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -38,12 +54,20 @@ class NotificationsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Aucune notification pour le moment.',
+                        strings.noNotifications,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                         textAlign: TextAlign.center,
                       ),
+                      if (_refreshing) ...[
+                        const SizedBox(height: 12),
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ],
                     ],
                   ),
                 ),

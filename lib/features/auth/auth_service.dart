@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:easy_chat/core/enums/app_enums.dart';
+import 'package:easy_chat/core/l10n/app_strings.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/models/app_user.dart';
 
@@ -67,6 +68,7 @@ class AuthService {
     required String email,
     required String password,
     required String name,
+    AppLanguage language = AppLanguage.fr,
   }) async {
     final cleanEmail = email.trim();
     final cleanName = name.trim();
@@ -102,9 +104,9 @@ class AuthService {
       await _tryWriteProfile(profile);
       return profile;
     } on FirebaseAuthException catch (error) {
-      throw AuthException(messageForAuthCode(error.code));
+      throw AuthException(messageForAuthCode(error.code, language));
     } on FirebaseException {
-      throw const AuthException(_networkMessage);
+      throw AuthException(AppStrings(language).authNetwork);
     }
   }
 
@@ -115,6 +117,7 @@ class AuthService {
   Future<AppUser?> signIn({
     required String email,
     required String password,
+    AppLanguage language = AppLanguage.fr,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     if (demo) {
@@ -160,9 +163,9 @@ class AuthService {
       await _tryWriteProfile(profile);
       return profile;
     } on FirebaseAuthException catch (error) {
-      throw AuthException(messageForAuthCode(error.code));
+      throw AuthException(messageForAuthCode(error.code, language));
     } on FirebaseException {
-      throw const AuthException(_networkMessage);
+      throw AuthException(AppStrings(language).authNetwork);
     }
   }
 
@@ -224,27 +227,27 @@ class AuthService {
     return profile;
   }
 
-  /// Messages français associés aux codes `FirebaseAuthException`.
-  static String messageForAuthCode(String code) => switch (code) {
-    'weak-password' =>
-      'Mot de passe trop faible : utilise au moins 6 caractères.',
-    'email-already-in-use' =>
-      'Cette adresse e-mail est déjà utilisée. Connecte-toi plutôt.',
-    'invalid-credential' ||
-    'wrong-password' ||
-    'user-not-found' => 'E-mail ou mot de passe incorrect.',
-    'invalid-email' => 'Adresse e-mail invalide.',
-    'missing-password' => 'Entre ton mot de passe.',
-    'missing-email' => 'Entre ton adresse e-mail.',
-    'user-disabled' => 'Ce compte a été désactivé.',
-    'too-many-requests' =>
-      'Trop de tentatives. Réessaie dans quelques minutes.',
-    'network-request-failed' => _networkMessage,
-    _ => 'Connexion impossible. Réessaie dans un instant.',
-  };
-
-  static const String _networkMessage =
-      'Serveur injoignable. Vérifie ta connexion Internet puis réessaie.';
+  /// Messages localisés associés aux codes `FirebaseAuthException`.
+  static String messageForAuthCode(
+    String code, [
+    AppLanguage language = AppLanguage.fr,
+  ]) {
+    final s = AppStrings(language);
+    return switch (code) {
+      'weak-password' => s.authWeakPassword,
+      'email-already-in-use' => s.authEmailInUse,
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' => s.authInvalidCredential,
+      'invalid-email' => s.authInvalidEmail,
+      'missing-password' => s.authMissingPassword,
+      'missing-email' => s.authMissingEmail,
+      'user-disabled' => s.authDisabled,
+      'too-many-requests' => s.authTooMany,
+      'network-request-failed' => s.authNetwork,
+      _ => s.loginFailed,
+    };
+  }
 
   Future<AppUser?> _tryReadProfile(String uid) async {
     try {
