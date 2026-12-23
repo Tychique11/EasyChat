@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
@@ -54,6 +55,10 @@ Widget _app(Widget home) {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   group('AuthValidators', () {
     test('refuse un e-mail vide ou invalide, accepte un e-mail correct', () {
       expect(AuthValidators.email(null), 'Entre ton adresse e-mail.');
@@ -161,23 +166,25 @@ void main() {
 
       final service = AuthService(auth: auth, firestore: firestore);
       final result = await service.register(
-        email: '  lea@easychat.test ',
+        email: '  Lea@EasyChat.Test ',
         password: 'secret123',
         name: ' Léa Martin ',
+        language: AppLanguage.es,
       );
 
       expect(result, isNotNull);
       expect(result!.id, 'uid-1');
       expect(result.name, 'Léa Martin');
       expect(result.email, 'lea@easychat.test');
-      expect(result.preferredLang, AppLanguage.fr);
+      expect(result.preferredLang, AppLanguage.es);
       expect(result.preferredMode, InteractionMode.text);
 
       final written =
           verify(() => doc.set(captureAny())).captured.single
               as Map<String, dynamic>;
       expect(written['name'], 'Léa Martin');
-      expect(written['preferredLang'], 'fr');
+      expect(written['email'], 'lea@easychat.test');
+      expect(written['preferredLang'], 'es');
       expect(written['preferredMode'], 'text');
     });
 

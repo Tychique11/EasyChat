@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/enums/app_enums.dart';
+import '../core/l10n/language_detector.dart';
 import 'model_helpers.dart';
 
 enum PostType { text, voice }
@@ -56,6 +57,32 @@ class SocialPost {
   String textFor(AppLanguage viewerLang) => viewerLang == originalLang
       ? originalText
       : (translatedText ?? originalText);
+
+  /// Langue réelle du texte original (détectée si possible, sinon stockée).
+  AppLanguage get detectedLang =>
+      LanguageDetector.detect(originalText) ?? originalLang;
+
+  /// Texte et langue à lire par la synthèse vocale pour [viewerLanguage].
+  ///
+  /// - Texte traduit disponible et langue de l'utilisateur différente de la
+  ///   langue réelle de l'original : on lit la traduction avec la voix de la
+  ///   langue réelle de cette traduction (celle du téléphone quand elle
+  ///   correspond).
+  /// - Sinon on lit l'original avec la voix de sa langue réelle : un texte
+  ///   français n'est jamais lu avec une voix anglaise.
+  ({String text, AppLanguage language}) speechFor(AppLanguage viewerLanguage) {
+    final source = detectedLang;
+    if (viewerLanguage != source) {
+      final translated = translatedText?.trim();
+      if (translated != null && translated.isNotEmpty) {
+        final actual = targetLang == viewerLanguage
+            ? viewerLanguage
+            : (LanguageDetector.detect(translated) ?? targetLang);
+        return (text: translatedText!, language: actual);
+      }
+    }
+    return (text: originalText, language: source);
+  }
 
   Map<String, dynamic> toMap() => {
     'id': id,

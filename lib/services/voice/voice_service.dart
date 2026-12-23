@@ -18,7 +18,11 @@ class VoiceService {
   final FlutterTts _tts;
   bool _ttsConfigured = false;
 
-  static String localeFor(AppLanguage language) => language.localeCode;
+  /// Locale BCP 47 transmise au moteur TTS (`fr-FR`, `en-US`, …).
+  ///
+  /// Le moteur natif attend des tirets : avec un underscore, Android peut
+  /// conserver la voix par défaut (souvent anglaise) pour du texte français.
+  static String localeFor(AppLanguage language) => language.ttsLocaleCode;
 
   Future<bool> requestMicrophonePermission() async {
     final status = await Permission.microphone.status;
@@ -79,21 +83,67 @@ class VoiceService {
     }
   }
 
-  Future<void> speak(String text, {required AppLanguage language}) async {
-    final cleaned = text.trim();
-    if (cleaned.isEmpty) return;
-
-    if (!_ttsConfigured) {
-      await _tts.setSpeechRate(0.45);
-      await _tts.awaitSpeakCompletion(true);
-      _ttsConfigured = true;
+  /// Vérifie qu'une voix est disponible et installée pour [language].
+  Future<bool> hasVoice(AppLanguage language) async {
+    final locale = localeFor(language);
+    try {
+      final available = await _tts.isLanguageAvailable(locale);
+      if (available == false || available == 0) return false;
+    } catch (_) {
+      // Certaines plateformes (web/desktop) n'exposent pas cette méthode.
     }
+    try {
+      // Android uniquement : distingue une langue connue d'une voix
+      // réellement installée (hors voix réseau).
+      final installed = await _tts.isLanguageInstalled(locale);
+      if (installed == false || installed == 0) return false;
+    } catch (_) {
+      // Non supporté sur iOS/web : on se fie au contrôle précédent.
+    }
+    return true;
+  }
 
-    await _tts.setLanguage(localeFor(language));
-    await _tts.speak(cleaned);
+  /// Lit [text] avec la voix correspondant exactement à [language].
+  ///
+  /// Retourne `false` si aucune voix n'est installée pour cette langue : les
+  /// écrans affichent alors un avertissement au lieu de lire le texte avec
+  /// une voix d'une autre langue.
+  Future<bool> speak(String text, {required AppLanguage language}) async {
+    final cleaned = text.trim();
+    if (cleaned.isEmpty) return true;
+
+    try {
+      if (!_ttsConfigured) {
+        await _tts.setSpeechRate(0.45);
+        await _tts.awaitSpeakCompletion(true);
+        _ttsConfigured = true;
+      }
+
+      if (!await hasVoice(language)) {
+        return false;
+      }
+
+      final locale = localeFor(language);
+      // Toujours re-sélectionner la voix avant chaque lecture : la langue du
+      // texte lu peut changer d'un message à l'autre.
+      final setResult = await _tts.setLanguage(locale);
+      if (setResult == false || setResult == 0) {
+        return false;
+      }
+
+      final result = await _tts.speak(cleaned);
+      return result != false && result != 0;
+    } catch (_) {
+      // Plugin TTS indisponible ou erreur du moteur : prévenir l'utilisateur.
+      return false;
+    }
   }
 
   Future<void> stopSpeaking() async {
-    await _tts.stop();
+    try {
+      await _tts.stop();
+    } catch (_) {
+      // Aucun moteur TTS disponible : rien à arrêter.
+    }
   }
 }

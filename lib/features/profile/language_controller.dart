@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Locale, WidgetsBinding;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:easy_chat/core/enums/app_enums.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
@@ -25,6 +26,9 @@ class LanguageController extends ChangeNotifier {
 
   FirebaseFirestore get _db => firestore ?? FirebaseFirestore.instance;
 
+  /// Dernier code manuel persisté localement (choix explicite de l'utilisateur).
+  static const String manualLanguageKey = 'easychat.manual_language_code';
+
   AppLanguage _language = AppLanguage.fr;
   InteractionMode _mode = InteractionMode.text;
   AppUser? _user;
@@ -42,25 +46,49 @@ class LanguageController extends ChangeNotifier {
   Locale get locale => _language.locale;
 
   /// Langue détectée depuis la locale du système, sans effet de bord.
+  ///
+  /// Les 10 langues EasyChat sont reconnues ; toute autre langue du téléphone
+  /// retombe sur l'anglais.
   static AppLanguage detectSystemLanguage() {
     try {
       return AppLanguageX.fromLocale(
         WidgetsBinding.instance.platformDispatcher.locale,
       );
     } catch (_) {
-      return AppLanguage.fr;
+      return AppLanguage.en;
     }
   }
 
-  /// Applique la langue du système au démarrage avant le chargement du profil.
-  void applySystemLanguage() {
-    final detected = detectSystemLanguage();
-    if (_language == detected && _autoDetected) {
+  /// Applique la langue du téléphone au démarrage, sauf si l'utilisateur a
+  /// déjà fait un choix manuel (conservé localement et prioritaire).
+  Future<void> applySystemLanguage() async {
+    final manual = await _readManualLanguage();
+    final detected = manual ?? detectSystemLanguage();
+    final autoDetected = manual == null;
+    if (_language == detected && _autoDetected == autoDetected) {
       return;
     }
     _language = detected;
-    _autoDetected = true;
+    _autoDetected = autoDetected;
     notifyListeners();
+  }
+
+  Future<AppLanguage?> _readManualLanguage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return AppLanguageX.tryFromCode(prefs.getString(manualLanguageKey));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveManualLanguage(AppLanguage value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(manualLanguageKey, value.code);
+    } catch (_) {
+      // Stockage local indisponible : le choix reste appliqué en mémoire.
+    }
   }
 
   /// Mode préféré : texte ou vocal.
@@ -73,9 +101,15 @@ class LanguageController extends ChangeNotifier {
   bool get isLoaded => _loaded;
 
   /// Charge le profil puis se resynchronise depuis Firestore si possible.
+  ///
+  /// Un choix manuel enregistré localement reste prioritaire sur la langue du
+  /// profil (et sur la langue du téléphone). Sinon la langue du profil est
+  /// appliquée, et cette valeur est reportée dans Firestore si un choix
+  /// manuel local plus récent existe.
   Future<void> load(AppUser user) async {
-    _user = user;
-    _language = user.preferredLang;
+    final manual = await _readManualLanguage();
+    _user = manual == null ? user : user.copyWith(preferredLang: manual);
+    _language = _user!.preferredLang;
     _mode = user.preferredMode;
     _autoDetected = false;
     _loaded = true;
@@ -90,30 +124,44 @@ class LanguageController extends ChangeNotifier {
           .doc(user.id)
           .get();
       if (!snapshot.exists) {
+        if (manual != null && manual != user.preferredLang) {
+          _user = user.copyWith(preferredLang: manual);
+          await _persist();
+        }
         return;
       }
       final fresh = AppUser.fromFirestore(snapshot);
-      final changed =
-          fresh.preferredLang != _language || fresh.preferredMode != _mode;
-      _user = fresh;
-      _language = fresh.preferredLang;
+      final preferred = manual ?? fresh.preferredLang;
+      final changed = preferred != _language || fresh.preferredMode != _mode;
+      _user = fresh.copyWith(
+        preferredLang: preferred,
+        preferredMode: fresh.preferredMode,
+      );
+      _language = preferred;
       _mode = fresh.preferredMode;
       if (changed) {
         notifyListeners();
+      }
+      if (manual != null && fresh.preferredLang != manual) {
+        await _persist();
       }
     } catch (_) {
       // Hors ligne / Firebase non initialisé : l'état local reste valable.
     }
   }
 
-  /// Change la langue native et persiste `preferredLang`.
+  /// Change la langue native/interface et persiste `preferredLang`.
+  ///
+  /// Un choix explicite est enregistré localement : au prochain lancement il
+  /// reste prioritaire sur la langue du téléphone.
   Future<void> setLanguage(AppLanguage value) async {
-    if (_language == value) {
+    if (_language == value && !_autoDetected) {
       return;
     }
     _language = value;
     _autoDetected = false;
     notifyListeners();
+    await _saveManualLanguage(value);
     await _persist();
   }
 
@@ -141,10 +189,13 @@ class LanguageController extends ChangeNotifier {
       return;
     }
     try {
-      await _db.collection(AppUser.collectionName).doc(updated.id).update({
-        'preferredLang': _language.code,
-        'preferredMode': _mode.code,
-      });
+      await _db.collection(AppUser.collectionName).doc(updated.id).set(
+        <String, dynamic>{
+          'preferredLang': _language.code,
+          'preferredMode': _mode.code,
+        },
+        SetOptions(merge: true),
+      );
     } catch (_) {
       // L'état reste appliqué localement même si l'écriture échoue.
     }

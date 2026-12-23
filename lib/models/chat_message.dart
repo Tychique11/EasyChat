@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/enums/app_enums.dart';
+import '../core/l10n/language_detector.dart';
 import 'model_helpers.dart';
 
 enum MessageType { text, voice }
@@ -58,6 +59,13 @@ class ChatMessage {
   });
 
   bool get isVoice => type == MessageType.voice || audioUrl != null;
+
+  /// Langue réelle du texte original (détectée si possible, sinon stockée).
+  ///
+  /// Permet de ne pas proposer « Traduire » pour un message déjà rédigé dans
+  /// la langue de l'utilisateur, même si `originalLang` est erroné.
+  AppLanguage get detectedLang =>
+      LanguageDetector.detect(originalText) ?? originalLang;
 
   /// Texte à afficher selon la langue de l'utilisateur courant.
   String textFor(AppLanguage viewerLang) => viewerLang == originalLang

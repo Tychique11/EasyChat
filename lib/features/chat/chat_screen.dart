@@ -38,7 +38,7 @@ class ChatScreen extends StatefulWidget {
   final String conversationId;
   final AppUser? viewer;
   final Future<String?> Function()? onVoiceInput;
-  final Future<void> Function(String text, AppLanguage lang)? onSpeak;
+  final Future<bool> Function(String text, AppLanguage lang)? onSpeak;
   final ChatService? chatService;
   final TranslationService? translation;
   final VoiceService? voiceService;
@@ -620,23 +620,40 @@ class _ChatScreenState extends State<ChatScreen> {
   // --- Traduction / transcription / lecture -------------------------------
 
   Future<void> _toggleTranslation(ChatMessage message) async {
-    final key = '${message.id}:${AppStrings.of(context).language.code}';
+    final targetLanguage = AppStrings.of(context).language;
+    final sourceLanguage = message.detectedLang;
+    // Déjà dans ma langue (détection réelle du texte) : rien à traduire.
+    if (sourceLanguage == targetLanguage) return;
+    final key = '${message.id}:${targetLanguage.code}';
     if (_expandedTranslations.contains(key)) {
       setState(() => _expandedTranslations.remove(key));
       return;
     }
     setState(() => _expandedTranslations.add(key));
 
-    final cached = _translationCache[key];
-    if (cached != null || _pendingTranslations.contains(key)) return;
+    if (_translationCache.containsKey(key) ||
+        _pendingTranslations.contains(key)) {
+      return;
+    }
+
+    final stored = message.translatedText?.trim();
+    if (stored != null &&
+        stored.isNotEmpty &&
+        message.targetLang == targetLanguage) {
+      setState(() => _translationCache[key] = message.translatedText!);
+      return;
+    }
 
     _pendingTranslations.add(key);
     final service = _translation;
     try {
-      final result = await service!.translate(
+      if (service == null) {
+        throw StateError('TranslationService indisponible');
+      }
+      final result = await service.translate(
         message.originalText,
-        from: message.originalLang,
-        to: AppStrings.of(context).language,
+        from: sourceLanguage,
+        to: targetLanguage,
       );
       if (mounted) {
         _translationCache[key] = result;
@@ -644,7 +661,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     } catch (_) {
       if (mounted) {
-        _translationCache[key] = message.displayText;
+        _translationCache[key] = message.originalText;
         setState(() {});
       }
     } finally {
@@ -662,9 +679,47 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  /// Choisit le texte réellement lu par le TTS et sa langue.
+  ///
+  /// - Si le message est déjà dans la langue de l'utilisateur, on lit
+  ///   l'original avec la voix de cette langue.
+  /// - Si la traduction est affichée, on lit la traduction dans la langue de
+  ///   l'utilisateur (sa langue de téléphone).
+  /// - Sinon on lit l'original dans sa langue d'origine : un texte français
+  ///   n'est jamais lu avec une voix anglaise.
+  ({String text, AppLanguage language}) _speechFor(
+    ChatMessage message,
+    AppLanguage viewerLanguage,
+  ) {
+    final sourceLanguage = message.detectedLang;
+    if (sourceLanguage != viewerLanguage) {
+      final key = '${message.id}:${viewerLanguage.code}';
+      if (_expandedTranslations.contains(key)) {
+        final cached = _translationCache[key];
+        if (cached != null && cached.trim().isNotEmpty) {
+          return (text: cached, language: viewerLanguage);
+        }
+        final stored = message.translatedText;
+        if (stored != null &&
+            stored.trim().isNotEmpty &&
+            message.targetLang == viewerLanguage) {
+          return (text: stored, language: viewerLanguage);
+        }
+      }
+    }
+    return (text: message.originalText, language: sourceLanguage);
+  }
+
   Future<void> _handleSpeak(ChatMessage message) async {
-    if (widget.onSpeak == null) return;
-    await widget.onSpeak!(message.originalText, message.originalLang);
+    final callback = widget.onSpeak;
+    if (callback == null) return;
+    final viewerLanguage = AppStrings.of(context).language;
+    final speech = _speechFor(message, viewerLanguage);
+    final spoken = await callback(speech.text, speech.language);
+    if (!mounted) return;
+    if (!spoken) {
+      _snack(AppStrings.of(context).voiceNotInstalled);
+    }
   }
 
   static bool _hasStoredAudio(ChatMessage message) =>
@@ -781,8 +836,15 @@ class _ChatScreenState extends State<ChatScreen> {
     final bgColor = isMine ? context.ecPrimary : context.ecSurface;
     final fgColor = isMine ? context.ecOnPrimary : context.ecText;
     final key = '${message.id}:${strings.language.code}';
-    final showTranslation = _expandedTranslations.contains(key);
-    final translated = _translationCache[key];
+    final sourceLanguage = message.detectedLang;
+    final canTranslate =
+        sourceLanguage != strings.language &&
+        message.originalText.trim().isNotEmpty;
+    final showTranslation = canTranslate && _expandedTranslations.contains(key);
+    final storedTranslation = message.targetLang == strings.language
+        ? message.translatedText
+        : null;
+    final translated = _translationCache[key] ?? storedTranslation;
     final showTranscript = _expandedTranscripts.contains(message.id);
     final isVoice = message.type == MessageType.voice;
     final isCurrentAudio = _playingMessageId == message.id;
@@ -897,55 +959,68 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
                 if (showTranslation) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    translated ?? message.displayText,
-                    style: TextStyle(
-                      color: fgColor,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                  if (translated == null && _pendingTranslations.contains(key))
+                    SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: fgColor,
+                      ),
+                    )
+                  else ...[
+                    Text(
+                      translated ?? message.originalText,
+                      style: TextStyle(
+                        color: fgColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Text(
-                    strings.translatedInto,
-                    style: TextStyle(
-                      color: isMine
-                          ? fgColor.withValues(alpha: 0.78)
-                          : context.ecMuted,
-                      fontSize: 12,
+                    Text(
+                      strings.translatedInto,
+                      style: TextStyle(
+                        color: isMine
+                            ? fgColor.withValues(alpha: 0.78)
+                            : context.ecMuted,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: Material(
-                    color: isMine
-                        ? fgColor.withValues(alpha: 0.16)
-                        : context.ecSoft,
-                    shape: StadiumBorder(
-                      side: isMine
-                          ? BorderSide.none
-                          : BorderSide(color: context.ecBorder),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => unawaited(_toggleTranslation(message)),
-                      child: Center(
-                        child: Text(
-                          showTranslation
-                              ? strings.hideTranslation
-                              : strings.translate,
-                          style: TextStyle(
-                            color: isMine ? fgColor : context.ecOnSoft,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
+                if (canTranslate) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: Material(
+                      color: isMine
+                          ? fgColor.withValues(alpha: 0.16)
+                          : context.ecSoft,
+                      shape: StadiumBorder(
+                        side: isMine
+                            ? BorderSide.none
+                            : BorderSide(color: context.ecBorder),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => unawaited(_toggleTranslation(message)),
+                        child: Center(
+                          child: Text(
+                            showTranslation
+                                ? strings.hideTranslation
+                                : strings.translate,
+                            style: TextStyle(
+                              color: isMine ? fgColor : context.ecOnSoft,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 4),
                 Align(
                   alignment: Alignment.centerRight,
@@ -988,7 +1063,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     )
                   else ...[
                     Text(
-                      translated ?? message.displayText,
+                      translated ?? message.originalText,
                       style: TextStyle(
                         color: fgColor,
                         fontSize: 15,
@@ -1009,32 +1084,34 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ],
                 const SizedBox(height: 6),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
                   children: [
-                    InkWell(
-                      onTap: () => unawaited(_toggleTranslation(message)),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 2,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          showTranslation
-                              ? strings.hideTranslation
-                              : strings.translate,
-                          style: TextStyle(
-                            color: isMine
-                                ? fgColor.withValues(alpha: 0.85)
-                                : context.ecMuted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                    if (canTranslate) ...[
+                      InkWell(
+                        onTap: () => unawaited(_toggleTranslation(message)),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 2,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            showTranslation
+                                ? strings.hideTranslation
+                                : strings.translate,
+                            style: TextStyle(
+                              color: isMine
+                                  ? fgColor.withValues(alpha: 0.85)
+                                  : context.ecMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
+                    ],
                     InkWell(
                       onTap: () => unawaited(_handleSpeak(message)),
                       borderRadius: BorderRadius.circular(8),

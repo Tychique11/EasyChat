@@ -35,7 +35,14 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
   }
 
   Future<void> _continue() async {
-    await _choose(_selected);
+    final ctrl = maybeRead<LanguageController>(context);
+    // Confirmer la langue détectée du téléphone sans la figer comme choix
+    // manuel : seule une sélection explicite devient prioritaire.
+    final keepAuto =
+        ctrl != null && ctrl.isAutoDetected && ctrl.language == _selected;
+    if (!keepAuto) {
+      await _choose(_selected);
+    }
     if (!mounted) return;
     Navigator.of(context).pushNamed(AppRoutes.login);
   }
@@ -69,15 +76,17 @@ class _LanguageSelectScreenState extends State<LanguageSelectScreen> {
                 itemBuilder: (context, index) {
                   final lang = AppLanguage.values[index];
                   final selected = lang == _selected;
-                  final auto = ctrl?.isAutoDetected == true &&
+                  final auto =
+                      ctrl?.isAutoDetected == true &&
                       lang == systemLang &&
                       !selected;
 
                   return EasyChatCard(
                     onTap: () => unawaited(_choose(lang)),
                     borderRadius: 16,
-                    borderColor:
-                        selected ? context.ecPrimary : context.ecBorder,
+                    borderColor: selected
+                        ? context.ecPrimary
+                        : context.ecBorder,
                     borderWidth: selected ? 2 : 1,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     child: SizedBox(

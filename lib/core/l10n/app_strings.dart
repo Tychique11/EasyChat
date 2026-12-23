@@ -200,6 +200,7 @@ class AppStrings {
   String get transcriptionLabel => _t('transcriptionLabel');
   String get autoDetectedShort => _t('autoDetectedShort');
   String get networkError => _t('networkError');
+  String get voiceNotInstalled => _t('voiceNotInstalled');
 
   static const Map<String, List<String>> _data = <String, List<String>>{
     'messages': [
@@ -2268,6 +2269,18 @@ class AppStrings {
       "网络不可用。",
       "接続できません。",
       "연결을 사용할 수 없습니다.",
+    ],
+    'voiceNotInstalled': [
+      "Voix non installée pour cette langue. Installe-la dans les paramètres de synthèse vocale du téléphone.",
+      "Voice not installed for this language. Install it in your phone's text-to-speech settings.",
+      "Voz no instalada para este idioma. Instálala en los ajustes de texto a voz del teléfono.",
+      "Stimme für diese Sprache nicht installiert. Installiere sie in den Text-to-Speech-Einstellungen des Telefons.",
+      "Voce non installata per questa lingua. Installala nelle impostazioni di sintesi vocale del telefono.",
+      "Voz não instalada para este idioma. Instale-a nas configurações de texto para voz do telefone.",
+      "الصوت غير مثبت لهذه اللغة. ثبّته في إعدادات تحويل النص إلى كلام على الهاتف.",
+      "未安装该语言的语音。请在手机的文字转语音设置中安装。",
+      "この言語の音声がインストールされていません。スマートフォンの音声読み上げ設定でインストールしてください。",
+      "이 언어의 음성이 설치되어 있지 않습니다. 휴대전화의 텍스트 음성 변환 설정에서 설치하세요.",
     ],
   };
 }

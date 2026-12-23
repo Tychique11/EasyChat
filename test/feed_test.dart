@@ -42,6 +42,37 @@ void main() {
     expect(find.text(SampleData.posts.first.translatedText!), findsOneWidget);
   });
 
+  testWidgets(
+    'le fil lit la traduction avec la voix de la langue du téléphone',
+    (tester) async {
+      final service = FeedService.withFallback(SampleData.posts);
+      final spoken = <({String text, AppLanguage lang})>[];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FeedScreen(
+            feedService: service,
+            onSpeak: (text, lang) async {
+              spoken.add((text: text, lang: lang));
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final playButton = find.byIcon(Icons.play_circle_outline_rounded);
+      await tester.drag(find.byType(ListView), const Offset(0, -220));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(playButton);
+      await tester.tap(playButton);
+      await tester.pump();
+
+      final voicePost = SampleData.posts.last;
+      expect(spoken.single.text, voicePost.translatedText);
+      expect(spoken.single.lang, AppLanguage.fr);
+    },
+  );
+
   test('likeCount reflète le nombre de mentions j’aime', () {
     final withoutLikes = SampleData.posts.first;
     final withLikes = SampleData.posts.last;

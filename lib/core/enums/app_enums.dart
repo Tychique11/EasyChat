@@ -72,26 +72,41 @@ extension AppLanguageX on AppLanguage {
     _ => AppLanguage.en,
   };
 
-  static AppLanguage fromCode(String? code) {
-    final normalized = code?.toLowerCase().replaceAll('_', '-');
+  /// Tentative d'analyse d'un code stocké (sans repli implicite).
+  static AppLanguage? tryFromCode(String? code) {
+    final normalized = code?.trim().toLowerCase().replaceAll('_', '-');
     return switch (normalized) {
-      'en' || 'en-us' || 'english' => AppLanguage.en,
+      'fr' || 'fr-fr' || 'french' || 'français' || 'francais' => AppLanguage.fr,
+      'en' || 'en-us' || 'en-gb' || 'english' => AppLanguage.en,
       'es' || 'es-es' || 'spanish' => AppLanguage.es,
       'de' || 'de-de' || 'german' => AppLanguage.de,
       'it' || 'it-it' || 'italian' => AppLanguage.it,
-      'pt' || 'pt-pt' || 'portuguese' => AppLanguage.pt,
+      'pt' || 'pt-pt' || 'pt-br' || 'portuguese' => AppLanguage.pt,
       'ar' || 'ar-sa' || 'arabic' => AppLanguage.ar,
-      'zh' || 'zh-cn' || 'chinese' => AppLanguage.zh,
+      'zh' || 'zh-cn' || 'zh-tw' || 'chinese' => AppLanguage.zh,
       'ja' || 'ja-jp' || 'japanese' => AppLanguage.ja,
       'ko' || 'ko-kr' || 'korean' => AppLanguage.ko,
-      _ => AppLanguage.fr,
+      _ => null,
     };
   }
 
+  static AppLanguage fromCode(String? code) =>
+      tryFromCode(code) ?? AppLanguage.fr;
+
   /// Détecte la langue depuis la locale du système (Android / iOS / desktop).
-  /// Retombe sur le français si la locale n'est pas prise en charge.
-  static AppLanguage fromLocale(Locale? locale) =>
-      fromCode(locale?.languageCode);
+  /// Retombe sur l'anglais si la langue du téléphone n'est pas prise en charge.
+  static AppLanguage fromLocale(Locale? locale) {
+    final languageCode = locale?.languageCode;
+    return tryFromCode(languageCode) ?? AppLanguage.en;
+  }
+
+  /// Locale BCP 47 attendue par le moteur TTS (`fr-FR`, `en-US`, …).
+  ///
+  /// `flutter_tts` transmet cette valeur telle quelle au moteur natif, qui
+  /// analyse une balise BCP 47 avec des tirets. Avec un underscore
+  /// (`fr_FR`), Android retombe sur la voix par défaut et peut lire du texte
+  /// français avec une voix anglaise.
+  String get ttsLocaleCode => localeCode.replaceAll('_', '-');
 }
 
 /// Mode de saisie préféré, enregistré dans le profil (Membre 2).

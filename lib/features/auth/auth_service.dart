@@ -70,14 +70,14 @@ class AuthService {
     required String name,
     AppLanguage language = AppLanguage.fr,
   }) async {
-    final cleanEmail = email.trim();
+    final cleanEmail = email.trim().toLowerCase();
     final cleanName = name.trim();
     if (demo) {
       return AppUser(
         id: 'demo-${DateTime.now().microsecondsSinceEpoch}',
         name: cleanName,
         email: cleanEmail,
-        preferredLang: AppLanguage.fr,
+        preferredLang: language,
         preferredMode: InteractionMode.text,
         createdAt: DateTime.now(),
       );
@@ -95,7 +95,7 @@ class AuthService {
         id: firebaseUser.uid,
         name: cleanName,
         email: cleanEmail,
-        preferredLang: AppLanguage.fr,
+        preferredLang: language,
         preferredMode: InteractionMode.text,
         createdAt: DateTime.now(),
       );
@@ -134,7 +134,7 @@ class AuthService {
         id: 'demo-user',
         name: localPart.isEmpty ? 'Utilisateur' : localPart,
         email: cleanEmail,
-        preferredLang: AppLanguage.fr,
+        preferredLang: language,
         preferredMode: InteractionMode.text,
         createdAt: DateTime.now(),
       );
@@ -157,7 +157,8 @@ class AuthService {
       final profile = AppUser(
         id: firebaseUser.uid,
         name: _fallbackName(firebaseUser),
-        email: firebaseUser.email ?? cleanEmail,
+        email: (firebaseUser.email ?? cleanEmail).toLowerCase(),
+        preferredLang: language,
         createdAt: DateTime.now(),
       );
       await _tryWriteProfile(profile);
@@ -220,7 +221,7 @@ class AuthService {
     final profile = AppUser(
       id: firebaseUser.uid,
       name: _fallbackName(firebaseUser),
-      email: firebaseUser.email ?? '',
+      email: (firebaseUser.email ?? '').toLowerCase(),
       createdAt: DateTime.now(),
     );
     await _tryWriteProfile(profile);

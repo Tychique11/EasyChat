@@ -83,7 +83,11 @@ class EasyChatApp extends StatelessWidget {
           return FeedModule.postCreate(
             viewer: viewer,
             feedService: maybeRead<FeedService>(context),
-            onVoiceInput: () => _voiceInput(context, viewer.preferredLang),
+            onVoiceInput: () => _voiceInput(
+              context,
+              maybeRead<LanguageController>(context)?.language ??
+                  viewer.preferredLang,
+            ),
           );
         },
         AppRoutes.chat: (context) => _buildChat(context),
@@ -177,10 +181,15 @@ class EasyChatApp extends StatelessWidget {
       chatService: maybeRead<ChatService>(context),
       translation: maybeRead<TranslationService>(context),
       voiceService: maybeRead<VoiceService>(context),
-      onVoiceInput: () => _voiceInput(context, viewer.preferredLang),
+      onVoiceInput: () => _voiceInput(
+        context,
+        maybeRead<LanguageController>(context)?.language ??
+            viewer.preferredLang,
+      ),
       onSpeak: (text, lang) async {
         final voice = maybeRead<VoiceService>(context);
-        await voice?.speak(text, language: lang);
+        if (voice == null) return false;
+        return voice.speak(text, language: lang);
       },
     );
   }

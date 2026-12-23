@@ -206,8 +206,8 @@ class _RegisterFormState extends State<_RegisterForm> {
                           onTap: _loading
                               ? null
                               : () => Navigator.of(
-                                    context,
-                                  ).pushReplacementNamed(AppRoutes.login),
+                                  context,
+                                ).pushReplacementNamed(AppRoutes.login),
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(

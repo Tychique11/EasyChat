@@ -152,6 +152,10 @@ class _PostCard extends StatelessWidget {
     final date = post.createdAt == null
         ? ''
         : DateFormat.yMMMd(viewerLanguage.localeCode).format(post.createdAt!);
+    final sourceLanguage = post.detectedLang;
+    final showTranslation =
+        viewerLanguage != sourceLanguage &&
+        (post.translatedText?.trim().isNotEmpty ?? false);
 
     return Card(
       child: Padding(
@@ -186,7 +190,7 @@ class _PostCard extends StatelessWidget {
                 ),
                 Chip(
                   label: Text(
-                    post.originalLang.shortCode,
+                    sourceLanguage.shortCode,
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
@@ -198,13 +202,15 @@ class _PostCard extends StatelessWidget {
               text: post.originalText,
               color: scheme.surfaceContainerHighest,
             ),
-            const SizedBox(height: 8),
-            _Bubble(
-              label: 'Traduction',
-              text: post.textFor(viewerLanguage),
-              color: scheme.primaryContainer,
-              foreground: scheme.onPrimaryContainer,
-            ),
+            if (showTranslation) ...[
+              const SizedBox(height: 8),
+              _Bubble(
+                label: 'Traduction',
+                text: post.textFor(viewerLanguage),
+                color: scheme.primaryContainer,
+                foreground: scheme.onPrimaryContainer,
+              ),
+            ],
             const SizedBox(height: 4),
             Row(
               children: [
@@ -224,7 +230,10 @@ class _PostCard extends StatelessWidget {
                   IconButton(
                     onPressed: onSpeak == null
                         ? null
-                        : () => onSpeak!(post.originalText, post.originalLang),
+                        : () {
+                            final speech = post.speechFor(viewerLanguage);
+                            onSpeak!(speech.text, speech.language);
+                          },
                     icon: const Icon(Icons.play_circle_outline_rounded),
                     color: scheme.primary,
                     tooltip: 'Écouter la traduction',
