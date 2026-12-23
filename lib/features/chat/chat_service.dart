@@ -73,6 +73,7 @@ class ChatService {
   Future<List<ChatMessage>> loadMessagesPage(
     String conversationId, {
     int limit = 30,
+    String? viewerId,
   }) async {
     if (demo) {
       final descending = _demoMessages(conversationId)
@@ -82,9 +83,17 @@ class ChatService {
       _demoPageOffsets[conversationId] = offset + page.length;
       return page.reversed.toList(growable: false);
     }
+    if (viewerId == null || viewerId.isEmpty) {
+      throw ArgumentError.value(
+        viewerId,
+        'viewerId',
+        'required for Firestore access',
+      );
+    }
 
     var query = _store
         .collection('messages')
+        .where('participantIds', arrayContains: viewerId)
         .where('conversationId', isEqualTo: conversationId)
         .orderBy('createdAt', descending: true)
         .limit(limit);
@@ -118,7 +127,10 @@ class ChatService {
   }
 
   /// Les 30 derniers messages en temps réel (les plus récents).
-  Stream<List<ChatMessage>> watchMessages(String conversationId) {
+  Stream<List<ChatMessage>> watchMessages(
+    String conversationId, {
+    String? viewerId,
+  }) {
     if (demo) {
       Stream<List<ChatMessage>> demoWatch() async* {
         List<ChatMessage> latest() {
@@ -143,9 +155,19 @@ class ChatService {
 
       return demoWatch();
     }
+    if (viewerId == null || viewerId.isEmpty) {
+      return Stream<List<ChatMessage>>.error(
+        ArgumentError.value(
+          viewerId,
+          'viewerId',
+          'required for Firestore access',
+        ),
+      );
+    }
 
     return _store
         .collection('messages')
+        .where('participantIds', arrayContains: viewerId)
         .where('conversationId', isEqualTo: conversationId)
         .orderBy('createdAt', descending: true)
         .limit(30)
@@ -170,8 +192,9 @@ class ChatService {
   /// Firestore limite `whereIn` à 30 valeurs : les conversations sont donc
   /// découpées en lots puis fusionnées.
   Stream<Map<String, ChatMessage>> watchLastMessages(
-    List<String> conversationIds,
-  ) {
+    List<String> conversationIds, {
+    String? viewerId,
+  }) {
     final allowed = conversationIds.toSet();
     if (allowed.isEmpty) {
       return Stream<Map<String, ChatMessage>>.value(<String, ChatMessage>{});
@@ -203,10 +226,20 @@ class ChatService {
 
       return demoWatch();
     }
+    if (viewerId == null || viewerId.isEmpty) {
+      return Stream<Map<String, ChatMessage>>.error(
+        ArgumentError.value(
+          viewerId,
+          'viewerId',
+          'required for Firestore access',
+        ),
+      );
+    }
 
     Stream<Map<String, ChatMessage>> watchChunk(List<String> ids) {
       return _store
           .collection('messages')
+          .where('participantIds', arrayContains: viewerId)
           .where('conversationId', whereIn: ids)
           .snapshots()
           .map(
@@ -293,8 +326,25 @@ class ChatService {
       originalLang: message.originalLang,
       targetLang: message.targetLang,
     );
+    if (!demo) {
+      final recipientId = message.recipientId;
+      if (recipientId == null ||
+          recipientId.isEmpty ||
+          recipientId == message.senderId) {
+        throw StateError('Le destinataire du message est invalide.');
+      }
+      if (message.conversationId != pairId(message.senderId, recipientId)) {
+        throw StateError('Le message ne correspond pas à cette conversation.');
+      }
+    }
+    final participants = <String>[
+      if (message.recipientId == null)
+        ...message.participantIds
+      else ...<String>[message.senderId, message.recipientId!],
+    ]..sort();
     final toSend = message.copyWith(
       translatedText: translatedText,
+      participantIds: participants,
       createdAt: message.createdAt ?? DateTime.now(),
     );
 
