@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'core/bootstrap.dart';
 import 'features/auth/auth_service.dart';
+import 'features/call/call_history_service.dart';
 import 'features/call/call_service.dart';
 import 'features/chat/chat_service.dart';
 import 'features/feed/feed_service.dart';
@@ -33,6 +34,7 @@ Future<void> main() async {
 
   final feed = FeedService(demo: demo, translation: translation);
   final chat = ChatService(demo: demo, translation: translation);
+  final callHistory = CallHistoryService(demo: demo);
   final call = CallService(
     demo: demo,
     translation: translation,
@@ -52,6 +54,7 @@ Future<void> main() async {
         Provider<FeedService>.value(value: feed),
         Provider<ChatService>.value(value: chat),
         Provider<CallService>.value(value: call),
+        Provider<CallHistoryService>.value(value: callHistory),
       ],
       child: const EasyChatApp(),
     ),

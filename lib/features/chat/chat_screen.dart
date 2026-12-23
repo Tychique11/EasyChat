@@ -17,6 +17,17 @@ import 'package:easy_chat/theme/app_theme.dart';
 import 'package:easy_chat/theme/easy_chat_chrome.dart';
 import 'chat_service.dart';
 
+enum _MessageSendStatus { sending, sent, failed }
+
+/// Message local affiché immédiatement avant la confirmation Firestore.
+class _PendingMessage {
+  _PendingMessage({required this.message});
+
+  final ChatMessage message;
+  _MessageSendStatus status = _MessageSendStatus.sending;
+  String? sentId;
+}
+
 /// Écran de discussion & enregistrement vocal fidèle aux maquettes HTML
 /// Discussion et Vocal (clair & sombre).
 class ChatScreen extends StatefulWidget {
@@ -58,6 +69,8 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Traductions calculées à la demande, indexées par message + langue cible.
   final Map<String, String> _translationCache = <String, String>{};
   final List<ChatMessage> _olderMessages = <ChatMessage>[];
+  final List<_PendingMessage> _pendingMessages = <_PendingMessage>[];
+  String? _lastNewestMessageId;
   bool _loadingOlder = false;
   bool _noMoreOlder = false;
   final Set<String> _expandedTranslations = <String>{};
@@ -123,7 +136,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _chatService = widget.chatService ?? ChatService();
-    _chatService.resetMessagesPagination();
+    _chatService.resetMessagesPagination(_conversationId);
     _translation = widget.translation;
     _voice = widget.voiceService;
     _controller.addListener(_onTextChanged);
@@ -162,6 +175,9 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _loadOlderMessages() async {
     if (_loadingOlder || _noMoreOlder) return;
     setState(() => _loadingOlder = true);
+    final beforeMax = _scrollController.hasClients
+        ? _scrollController.position.maxScrollExtent
+        : null;
 
     try {
       final older = await _chatService.loadMessagesPage(
@@ -170,24 +186,39 @@ class _ChatScreenState extends State<ChatScreen> {
       );
       if (!mounted) return;
 
+      final seen = _olderMessages.map((message) => message.id).toSet();
+      var added = 0;
+      for (final message in older) {
+        if (seen.add(message.id)) {
+          _olderMessages.add(message);
+          added++;
+        }
+      }
+      if (_olderMessages.length > 180) {
+        _olderMessages.removeRange(0, _olderMessages.length - 180);
+      }
       setState(() {
-        if (older.isEmpty) {
+        if (older.isEmpty || added == 0) {
           _noMoreOlder = true;
-        } else {
-          final seen = _olderMessages.map((message) => message.id).toSet();
-          for (final message in older) {
-            if (seen.add(message.id)) {
-              _olderMessages.add(message);
-            }
-          }
-          if (_olderMessages.length > 180) {
-            _olderMessages.removeRange(0, _olderMessages.length - 180);
-          }
         }
         _loadingOlder = false;
       });
+      // Conserver la position de lecture : on ne redescend pas en bas quand
+      // on a chargé d'anciens messages.
+      if (beforeMax != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scrollController.hasClients) return;
+          final delta = _scrollController.position.maxScrollExtent - beforeMax;
+          if (delta > 0) {
+            _scrollController.jumpTo(_scrollController.offset + delta);
+          }
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _loadingOlder = false);
+      if (mounted) {
+        setState(() => _loadingOlder = false);
+        _snack('Impossible de charger les messages précédents.');
+      }
     }
   }
 
@@ -211,9 +242,10 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     _controller.clear();
+    final now = DateTime.now();
 
     final message = ChatMessage(
-      id: '',
+      id: 'pending-${now.microsecondsSinceEpoch}',
       conversationId: _conversationId,
       senderId: currentUser.id,
       senderName: currentUser.name,
@@ -221,11 +253,10 @@ class _ChatScreenState extends State<ChatScreen> {
       originalLang: currentUser.preferredLang,
       targetLang: currentUser.preferredLang.other,
       type: type,
-      createdAt: DateTime.now(),
+      createdAt: now,
     );
 
-    await _chatService.sendMessage(message);
-    _scrollToBottom();
+    await _enqueueSend(message);
   }
 
   Future<void> _sendVoiceTranscript(
@@ -234,8 +265,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }) async {
     final cleaned = text.trim();
     if (cleaned.isEmpty) return;
+    final now = DateTime.now();
     final message = ChatMessage(
-      id: '',
+      id: 'pending-${now.microsecondsSinceEpoch}',
       conversationId: _conversationId,
       senderId: currentUser.id,
       senderName: currentUser.name,
@@ -243,10 +275,48 @@ class _ChatScreenState extends State<ChatScreen> {
       originalLang: currentUser.preferredLang,
       targetLang: currentUser.preferredLang.other,
       type: type,
-      createdAt: DateTime.now(),
+      createdAt: now,
     );
-    await _chatService.sendMessage(message);
+    await _enqueueSend(message);
+  }
+
+  Future<void> _enqueueSend(ChatMessage message) async {
+    final pending = _PendingMessage(message: message);
+    setState(() => _pendingMessages.add(pending));
     _scrollToBottom();
+    await _deliverPending(pending);
+  }
+
+  Future<void> _deliverPending(_PendingMessage pending) async {
+    try {
+      final saved = await _chatService.sendMessage(pending.message);
+      if (!mounted) return;
+      setState(() {
+        pending.status = _MessageSendStatus.sent;
+        pending.sentId = saved.id;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => pending.status = _MessageSendStatus.failed);
+    }
+  }
+
+  Future<void> _retryPending(_PendingMessage pending) async {
+    if (pending.status == _MessageSendStatus.sending) return;
+    setState(() {
+      pending.status = _MessageSendStatus.sending;
+      pending.sentId = null;
+    });
+    await _deliverPending(pending);
+  }
+
+  void _handleNewestMessage(String? newestId) {
+    if (newestId == null || newestId == _lastNewestMessageId) return;
+    final firstLoad = _lastNewestMessageId == null;
+    _lastNewestMessageId = newestId;
+    if (firstLoad || !_loadingOlder) {
+      _scrollToBottom();
+    }
   }
 
   // --- Enregistrement maintenir / relâcher / verrouiller -------------------
@@ -689,6 +759,105 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _buildPendingBubble(
+    BuildContext context,
+    _PendingMessage pending,
+    AppStrings strings,
+  ) {
+    final failed = pending.status == _MessageSendStatus.failed;
+    final sending = pending.status == _MessageSendStatus.sending;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: context.ecPrimary,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                pending.message.originalText,
+                style: TextStyle(
+                  color: context.ecOnPrimary,
+                  fontSize: 15,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 6, bottom: 6),
+          child: failed
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Échec de l’envoi',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () => unawaited(_retryPending(pending)),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          'Réessayer',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: context.ecPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (sending)
+                      const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 1.6),
+                      )
+                    else
+                      Icon(
+                        Icons.check_rounded,
+                        size: 14,
+                        color: context.ecMuted,
+                      ),
+                    const SizedBox(width: 4),
+                    Text(
+                      sending ? 'Envoi en cours…' : 'Envoyé',
+                      style: TextStyle(fontSize: 12, color: context.ecMuted),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
   /// Panneau vocal intégré dans la feuille (fidèle aux maquettes HTML Vocal).
   Widget _buildRecordingPanel(AppStrings strings) {
     final seconds = _localElapsed.inSeconds;
@@ -971,12 +1140,49 @@ class _ChatScreenState extends State<ChatScreen> {
                   return left.compareTo(right);
                 });
 
+                final confirmedIds = liveMessages
+                    .map((message) => message.id)
+                    .toSet();
+                final pendingVisible = _pendingMessages.where((pending) {
+                  if (pending.status == _MessageSendStatus.sent &&
+                      pending.sentId != null &&
+                      confirmedIds.contains(pending.sentId)) {
+                    return false;
+                  }
+                  return true;
+                }).toList(growable: false);
+
+                _handleNewestMessage(
+                  messages.isEmpty ? null : messages.last.id,
+                );
+
                 if (snapshot.connectionState == ConnectionState.waiting &&
-                    messages.isEmpty) {
+                    messages.isEmpty &&
+                    pendingVisible.isEmpty) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                if (messages.isEmpty) {
+                if (snapshot.hasError &&
+                    messages.isEmpty &&
+                    pendingVisible.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Impossible de charger les messages.',
+                          style: TextStyle(color: context.ecMuted),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() {}),
+                          child: const Text('Réessayer'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                if (messages.isEmpty && pendingVisible.isEmpty) {
                   return ListView(
                     children: [
                       const SizedBox(height: 100),
@@ -990,10 +1196,6 @@ class _ChatScreenState extends State<ChatScreen> {
                   );
                 }
 
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _scrollToBottom();
-                });
-
                 return RefreshIndicator(
                   onRefresh: () async {
                     setState(() {});
@@ -1005,7 +1207,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                     addAutomaticKeepAlives: false,
-                    itemCount: messages.length + 1,
+                    itemCount: messages.length + 1 + pendingVisible.length,
                     itemBuilder: (context, index) {
                       if (index == 0) {
                         return Padding(
@@ -1029,9 +1231,17 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                         );
                       }
-                      return _buildMessageBubble(
+                      final messageIndex = index - 1;
+                      if (messageIndex < messages.length) {
+                        return _buildMessageBubble(
+                          context,
+                          messages[messageIndex],
+                          strings,
+                        );
+                      }
+                      return _buildPendingBubble(
                         context,
-                        messages[index - 1],
+                        pendingVisible[messageIndex - messages.length],
                         strings,
                       );
                     },

@@ -19,7 +19,7 @@ class FakeChatService extends Fake implements ChatService {
   }
 
   @override
-  void resetMessagesPagination() {}
+  void resetMessagesPagination([String? conversationId]) {}
 
   @override
   Future<List<ChatMessage>> loadMessagesPage(
@@ -33,7 +33,7 @@ class FakeChatService extends Fake implements ChatService {
   }
 
   @override
-  Future<void> sendMessage(ChatMessage message) async {}
+  Future<ChatMessage> sendMessage(ChatMessage message) async => message;
 }
 
 void main() {

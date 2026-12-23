@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../models/chat_message.dart';
 import '../../models/social_post.dart';
 
@@ -12,6 +14,16 @@ abstract final class DemoStore {
     SampleData.messages,
   );
 
+  static final StreamController<void> _changes =
+      StreamController<void>.broadcast();
+
+  /// Notifié à chaque ajout/reset pour que les flux démo se mettent à jour.
+  static Stream<void> get changes => _changes.stream;
+
+  static void notify() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
   /// Remet les données fictives en place (utile pour les tests).
   static void reset() {
     posts
@@ -20,5 +32,6 @@ abstract final class DemoStore {
     messages
       ..clear()
       ..addAll(SampleData.messages);
+    notify();
   }
 }

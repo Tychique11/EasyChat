@@ -12,6 +12,7 @@ import 'features/auth/login_screen.dart';
 import 'features/auth/profile_setup_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/auth/splash_screen.dart';
+import 'features/call/call_history_service.dart';
 import 'features/call/call_service.dart';
 import 'features/call/ui/call_screen.dart';
 import 'features/chat/chat_screen.dart';
@@ -140,7 +141,10 @@ class EasyChatApp extends StatelessWidget {
         viewer: viewer,
         chatService: maybeRead<ChatService>(context),
       ),
-      calls: CallsHistoryScreen(viewer: viewer),
+      calls: CallsHistoryScreen(
+        viewer: viewer,
+        historyService: maybeRead<CallHistoryService>(context),
+      ),
       settings: SettingsScreen(
         themeController: maybeRead<ThemeController>(context),
         languageController: maybeRead<LanguageController>(context),

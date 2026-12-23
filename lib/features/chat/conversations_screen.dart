@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'package:easy_chat/core/l10n/app_strings.dart';
-import 'package:easy_chat/core/mock/demo_store.dart';
 import 'package:easy_chat/core/mock/sample_data.dart';
 import 'package:easy_chat/core/routes.dart';
 import 'package:easy_chat/features/profile/initials.dart';
@@ -16,7 +16,8 @@ import 'chat_service.dart';
 ///
 /// En-tête bleu/noir avec titre « Messages » + raccourcis horizontaux
 /// (« Nouveau » + contacts récents), puis feuille arrondie contenant les
-/// cartes de conversation.
+/// cartes de conversation. Les contacts et les derniers messages proviennent
+/// de Firestore (ou de [DemoStore] uniquement en mode démonstration).
 class ConversationsScreen extends StatefulWidget {
   const ConversationsScreen({super.key, this.viewer, this.chatService});
 
@@ -32,15 +33,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   String _query = '';
   bool _searching = false;
   ChatService? _service;
+  Stream<List<AppUser>>? _usersStream;
+  Stream<Map<String, ChatMessage>>? _lastMessagesStream;
+  List<String> _lastPairs = const <String>[];
 
   AppUser get currentUser => widget.viewer ?? SampleData.me;
-
-  List<AppUser> get _directory =>
-      SampleData.users.where((user) => user.id != currentUser.id).toList();
-
-  List<String> get _pairs => _directory
-      .map((person) => ChatService.pairId(currentUser.id, person.id))
-      .toList(growable: false);
 
   @override
   void initState() {
@@ -53,14 +50,34 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     super.didChangeDependencies();
     _service ??=
         widget.chatService ??
-        maybeWatch<ChatService>(context) ??
+        maybeRead<ChatService>(context) ??
         ChatService(demo: true);
+    _usersStream ??= _service!.watchUsers();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Stream<Map<String, ChatMessage>> _lastMessagesFor(
+    ChatService service,
+    List<String> pairs,
+  ) {
+    if (_lastMessagesStream == null || !listEquals(_lastPairs, pairs)) {
+      _lastPairs = List<String>.of(pairs);
+      _lastMessagesStream = service.watchLastMessages(pairs);
+    }
+    return _lastMessagesStream!;
+  }
+
+  void _retry() {
+    setState(() {
+      _usersStream = _service!.watchUsers();
+      _lastMessagesStream = null;
+      _lastPairs = const <String>[];
+    });
   }
 
   void _openConversation(AppUser person) {
@@ -85,9 +102,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     });
   }
 
-  void _openNewConversationSheet() {
+  void _openNewConversationSheet(List<AppUser> directory) {
     final strings = AppStrings.of(context);
-    final contacts = _directory;
+    final contacts = directory;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -99,12 +116,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             final filtered = needle.isEmpty
                 ? contacts
                 : contacts
-                    .where(
-                      (p) =>
-                          p.name.toLowerCase().contains(needle) ||
-                          p.email.toLowerCase().contains(needle),
-                    )
-                    .toList(growable: false);
+                      .where(
+                        (p) =>
+                            p.name.toLowerCase().contains(needle) ||
+                            p.email.toLowerCase().contains(needle),
+                      )
+                      .toList(growable: false);
             return SafeArea(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
@@ -229,34 +246,47 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return StreamBuilder<List<AppUser>>(
+      stream: _usersStream,
+      builder: (context, userSnapshot) {
+        final allUsers = userSnapshot.data ?? const <AppUser>[];
+        final directory = allUsers
+            .where((user) => user.id != currentUser.id)
+            .toList(growable: false);
+        return _buildWithDirectory(
+          context,
+          directory,
+          usersLoading:
+              userSnapshot.connectionState == ConnectionState.waiting &&
+              allUsers.isEmpty,
+          usersError: userSnapshot.hasError,
+        );
+      },
+    );
+  }
+
+  Widget _buildWithDirectory(
+    BuildContext context,
+    List<AppUser> directory, {
+    required bool usersLoading,
+    required bool usersError,
+  }) {
     final strings = AppStrings.of(context);
-    final directory = _directory;
-    final pairs = _pairs;
+    final pairs = directory
+        .map((person) => ChatService.pairId(currentUser.id, person.id))
+        .toList(growable: false);
     final needle = _query.toLowerCase().trim();
     final visible = needle.isEmpty
         ? directory
         : directory
-            .where(
-              (person) =>
-                  person.name.toLowerCase().contains(needle) ||
-                  person.email.toLowerCase().contains(needle),
-            )
-            .toList(growable: false);
+              .where(
+                (person) =>
+                    person.name.toLowerCase().contains(needle) ||
+                    person.email.toLowerCase().contains(needle),
+              )
+              .toList(growable: false);
 
     final service = _service!;
-    final fallback = <String, ChatMessage>{};
-    for (final message in DemoStore.messages) {
-      if (!pairs.contains(message.conversationId)) continue;
-      final current = fallback[message.conversationId];
-      final currentAt =
-          current?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final nextAt =
-          message.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      if (current == null || !nextAt.isBefore(currentAt)) {
-        fallback[message.conversationId] = message;
-      }
-    }
-
     final headerFg = context.ecHeaderFg;
 
     return EasyChatHeaderSheet(
@@ -338,7 +368,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     return _QuickContactItem(
                       label: 'Nouveau',
                       textColor: headerFg,
-                      onTap: _openNewConversationSheet,
+                      onTap: () => _openNewConversationSheet(directory),
                       child: Container(
                         width: 56,
                         height: 56,
@@ -376,120 +406,169 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ],
         ],
       ),
-      child: StreamBuilder<Map<String, ChatMessage>>(
-        stream: service.watchLastMessages(pairs),
-        initialData: fallback,
-        builder: (context, snapshot) {
-          final lastByPair = snapshot.data ?? fallback;
-          final entries = <(AppUser, ChatMessage?)>[
-            for (final person in visible)
-              (
-                person,
-                lastByPair[ChatService.pairId(currentUser.id, person.id)],
-              ),
-          ]..sort((a, b) {
-              final aDate =
-                  a.$2?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              final bDate =
-                  b.$2?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              return bDate.compareTo(aDate);
-            });
-
-          if (entries.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: () async {
-                setState(() {});
-                await Future<void>.delayed(const Duration(milliseconds: 300));
-              },
-              child: ListView(
-                children: [
-                  const SizedBox(height: 80),
-                  Center(
-                    child: Text(
-                      strings.noPersonFound,
-                      style: TextStyle(color: context.ecMuted, fontSize: 15),
+      child: usersError
+          ? _ErrorReload(onRetry: _retry)
+          : usersLoading
+          ? const Center(child: CircularProgressIndicator())
+          : StreamBuilder<Map<String, ChatMessage>>(
+              stream: _lastMessagesFor(service, pairs),
+              initialData: const <String, ChatMessage>{},
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return _ErrorReload(
+                    onRetry: () {
+                      setState(() {
+                        _lastMessagesStream = null;
+                        _lastPairs = const <String>[];
+                      });
+                    },
+                  );
+                }
+                final lastByPair =
+                    snapshot.data ?? const <String, ChatMessage>{};
+                final entries = <(AppUser, ChatMessage?)>[
+                  for (final person in visible)
+                    (
+                      person,
+                      lastByPair[ChatService.pairId(
+                        currentUser.id,
+                        person.id,
+                      )],
                     ),
-                  ),
-                ],
-              ),
-            );
-          }
+                ]..sort((a, b) {
+                  final aDate =
+                      a.$2?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+                  final bDate =
+                      b.$2?.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+                  return bDate.compareTo(aDate);
+                });
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              setState(() {});
-              await Future<void>.delayed(const Duration(milliseconds: 300));
-            },
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-              addAutomaticKeepAlives: false,
-              itemCount: entries.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final (person, last) = entries[index];
-                final subtitle = last == null
-                    ? strings.startConversation
-                    : '${last.senderId == currentUser.id ? '${strings.you}: ' : ''}${last.displayText}';
-
-                return RepaintBoundary(
-                  child: EasyChatCard(
-                    onTap: () => _openConversation(person),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
+                if (entries.isEmpty) {
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      setState(() {});
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 300),
+                      );
+                    },
+                    child: ListView(
                       children: [
-                        EasyChatAvatar(
-                          label: initialsFor(person.name),
-                          size: 48,
-                          photoUrl: person.photoUrl,
-                          fontSize: 15,
+                        const SizedBox(height: 80),
+                        Center(
+                          child: Text(
+                            strings.noPersonFound,
+                            style: TextStyle(
+                              color: context.ecMuted,
+                              fontSize: 15,
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      ],
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    setState(() {});
+                    await Future<void>.delayed(
+                      const Duration(milliseconds: 300),
+                    );
+                  },
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                    addAutomaticKeepAlives: false,
+                    itemCount: entries.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final (person, last) = entries[index];
+                      final subtitle = last == null
+                          ? strings.startConversation
+                          : '${last.senderId == currentUser.id ? '${strings.you}: ' : ''}${last.displayText}';
+
+                      return RepaintBoundary(
+                        child: EasyChatCard(
+                          onTap: () => _openConversation(person),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
                             children: [
-                              Text(
-                                person.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                  color: context.ecText,
+                              EasyChatAvatar(
+                                label: initialsFor(person.name),
+                                size: 48,
+                                photoUrl: person.photoUrl,
+                                fontSize: 15,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      person.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                        color: context.ecText,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: context.ecMuted,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(width: 10),
                               Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                _formatTime(last?.createdAt),
                                 style: TextStyle(
+                                  fontSize: 12,
                                   color: context.ecMuted,
-                                  fontSize: 14,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Text(
-                          _formatTime(last?.createdAt),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.ecMuted,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                 );
               },
             ),
-          );
-        },
+    );
+  }
+}
+
+class _ErrorReload extends StatelessWidget {
+  const _ErrorReload({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 40, color: context.ecMuted),
+          const SizedBox(height: 10),
+          Text(
+            'Impossible de charger les données.',
+            style: TextStyle(color: context.ecMuted, fontSize: 15),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+        ],
       ),
     );
   }
@@ -525,11 +604,7 @@ class _QuickContactItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 12,
-                height: 1.2,
-              ),
+              style: TextStyle(color: textColor, fontSize: 12, height: 1.2),
             ),
           ],
         ),
