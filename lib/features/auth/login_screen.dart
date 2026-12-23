@@ -176,8 +176,8 @@ class _LoginFormState extends State<_LoginForm> {
                           onTap: _loading
                               ? null
                               : () => Navigator.of(
-                                    context,
-                                  ).pushNamed(AppRoutes.register),
+                                  context,
+                                ).pushNamed(AppRoutes.register),
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(

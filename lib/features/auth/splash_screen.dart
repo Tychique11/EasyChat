@@ -74,14 +74,9 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final overlayColor =
-        Colors.black.withValues(alpha: isDark ? 0.45 : 0.08);
+    final overlayColor = Colors.black.withValues(alpha: isDark ? 0.45 : 0.08);
     const titleShadow = [
-      Shadow(
-        color: Color(0xB3000000),
-        blurRadius: 12,
-        offset: Offset(0, 2),
-      ),
+      Shadow(color: Color(0xB3000000), blurRadius: 12, offset: Offset(0, 2)),
     ];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -107,8 +102,10 @@ class _SplashScreenState extends State<SplashScreen> {
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final topOffset = (constraints.maxHeight * 0.20)
-                      .clamp(80.0, 170.0);
+                  final topOffset = (constraints.maxHeight * 0.20).clamp(
+                    80.0,
+                    170.0,
+                  );
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(

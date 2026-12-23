@@ -165,10 +165,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
                     Text(
                       user.email,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: context.ecMuted,
-                      ),
+                      style: TextStyle(fontSize: 15, color: context.ecMuted),
                     ),
                   ],
                 ),
@@ -244,21 +241,14 @@ class _SettingsBodyState extends State<_SettingsBody> {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: context.ecMuted,
-                  ),
+                  style: TextStyle(fontSize: 14, color: context.ecMuted),
                 ),
               ],
             ),
           ),
           Text(
             '›',
-            style: TextStyle(
-              fontSize: 22,
-              color: context.ecMuted,
-              height: 1,
-            ),
+            style: TextStyle(fontSize: 22, color: context.ecMuted, height: 1),
           ),
         ],
       ),
@@ -324,8 +314,9 @@ class _SettingsBodyState extends State<_SettingsBody> {
                       Navigator.pop(ctx);
                     },
                     borderRadius: 16,
-                    borderColor:
-                        controller.mode == m ? ctx.ecPrimary : ctx.ecBorder,
+                    borderColor: controller.mode == m
+                        ? ctx.ecPrimary
+                        : ctx.ecBorder,
                     borderWidth: controller.mode == m ? 2 : 1,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: SizedBox(
@@ -396,29 +387,26 @@ class _PersonalInfoPage extends StatelessWidget {
         : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
     Widget infoCard(String label, String value) => EasyChatCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: SizedBox(
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 13, color: context.ecMuted),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: context.ecText,
-                  ),
-                ),
-              ],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 13, color: context.ecMuted)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: context.ecText,
+              ),
             ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
 
     return EasyChatHeaderSheet(
       header: Align(
@@ -481,8 +469,7 @@ class _LanguagePage extends StatelessWidget {
               return EasyChatCard(
                 onTap: () => languageController.setLanguage(lang),
                 borderRadius: 16,
-                borderColor:
-                    selected ? context.ecPrimary : context.ecBorder,
+                borderColor: selected ? context.ecPrimary : context.ecBorder,
                 borderWidth: selected ? 2 : 1,
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: SizedBox(

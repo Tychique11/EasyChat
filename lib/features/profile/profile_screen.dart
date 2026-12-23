@@ -201,8 +201,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 10),
                           EasyChatPillButton(
-                            label:
-                                _signingOut ? 'Déconnexion…' : 'Se déconnecter',
+                            label: _signingOut
+                                ? 'Déconnexion…'
+                                : 'Se déconnecter',
                             primary: false,
                             loading: _signingOut,
                             onPressed: _signingOut ? null : _signOut,
@@ -222,11 +223,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({
-    required this.initials,
-    required this.onTap,
-    this.photoUrl,
-  });
+  const _Avatar({required this.initials, required this.onTap, this.photoUrl});
 
   final String initials;
   final String? photoUrl;
@@ -249,9 +246,7 @@ class _Avatar extends StatelessWidget {
             label: 'Changer la photo de profil',
             child: Material(
               color: context.ecSurface,
-              shape: CircleBorder(
-                side: BorderSide(color: context.ecBorder),
-              ),
+              shape: CircleBorder(side: BorderSide(color: context.ecBorder)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,

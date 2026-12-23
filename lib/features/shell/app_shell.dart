@@ -78,8 +78,7 @@ class _AppShellState extends State<AppShell> {
             children: List<Widget>.generate(_tabCount, (index) {
               final active = _index == index;
               final background = active ? context.ecPrimary : context.ecSurface;
-              final foreground =
-                  active ? context.ecOnPrimary : context.ecText;
+              final foreground = active ? context.ecOnPrimary : context.ecText;
 
               return Padding(
                 padding: EdgeInsets.only(left: index == 0 ? 0 : 28),
